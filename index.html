@@ -1,0 +1,3512 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JLPT N2 線上刷題測驗系統</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+    }
+    .fade-enter-active, .fade-leave-active {
+      transition: opacity 0.25s ease;
+    }
+    .fade-enter-from, .fade-leave-to {
+      opacity: 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+  <div id="app" class="max-w-4xl mx-auto px-4 py-8 w-full flex-grow flex flex-col justify-center">
+    
+    <!-- Top Bar / Header -->
+    <header class="mb-8 text-center border-b pb-6 border-slate-200">
+      <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-sm font-semibold mb-2">
+        <span>🇯🇵 JLPT N2 核心題庫</span>
+      </div>
+      <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl">N2 線上刷題測驗網頁</h1>
+      <p class="text-slate-500 text-sm mt-2">涵蓋漢字讀法、漢字書寫、詞語構成、前後關係、近義替換、用法 240 題全考點刷題</p>
+    </header>
+
+    <!-- 1. SETUP / HOME SCREEN -->
+    <main v-if="screen === 'setup'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-2xl mx-auto w-full">
+      <h2 class="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+        <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+        測驗參數設定
+      </h2>
+
+      <!-- Mode Selector -->
+      <div class="mb-6">
+        <label class="block text-sm font-semibold text-slate-700 mb-2">題型分類</label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <button v-for="cat in categories" :key="cat"
+            @click="selectCategory(cat)"
+            :class="selectedCategory === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+            class="py-3 px-3 rounded-xl border text-sm font-medium transition text-center flex flex-col items-center justify-center gap-1">
+            <span>{{ cat }}</span>
+            <span class="text-xs opacity-75">({{ getCategoryCount(cat) }}題)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Smart Amount Selector -->
+      <div class="mb-8">
+        <label class="block text-sm font-semibold text-slate-700 mb-2">本次測驗題數 (Smart Amount Selector)</label>
+        <select v-model="selectedAmount" class="w-full p-3 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-slate-800">
+          <option v-for="opt in availableAmountOptions" :key="opt.value" :value="opt.value">
+            {{ opt.label }}
+          </option>
+        </select>
+        <p class="text-xs text-slate-400 mt-2">下拉選單根據分類剩餘題數自動調整階梯選項，並永遠以「全部」作為上限與選項。</p>
+      </div>
+
+      <!-- Shortcut Key Tips -->
+      <div class="mb-8 bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-start gap-3">
+        <span class="text-lg">💡</span>
+        <div>
+          <p class="font-bold mb-1">鍵盤快捷支援：</p>
+          <p>答題可直接按 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">1</kbd> ~ <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">4</kbd> 或 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">A</kbd> ~ <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">D</kbd> 選答。回答後按 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">Enter</kbd> 可快速跳下一題。</p>
+        </div>
+      </div>
+
+      <button @click="startQuiz(false)" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-200 transition text-lg flex items-center justify-center gap-2">
+        <span>開始測驗</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+      </button>
+    </main>
+
+    <!-- 2. QUIZ SCREEN -->
+    <main v-else-if="screen === 'quiz'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-3xl mx-auto w-full relative">
+      <!-- Progress & Header -->
+      <div class="flex items-center justify-between mb-6 border-b pb-4 border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-md">{{ currentQuestion.category }}</span>
+          <span v-if="isRetryMode" class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-1 rounded-md">🔁 錯題複測中</span>
+        </div>
+        <div class="text-slate-400 text-sm font-medium">
+          進度 <span class="text-indigo-600 font-bold text-base">{{ currentIndex + 1 }}</span> / {{ activeQuestions.length }}
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full bg-slate-100 rounded-full h-2 mb-8 overflow-hidden">
+        <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300" :style="{ width: ((currentIndex + 1) / activeQuestions.length * 100) + '%' }"></div>
+      </div>
+
+      <!-- Question Text -->
+      <div class="mb-8">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-800 leading-relaxed tracking-wide">
+          {{ currentQuestion.question }}
+        </h2>
+      </div>
+
+      <!-- Options -->
+      <div class="space-y-3 mb-8">
+        <button v-for="(opt, idx) in currentQuestion.options" :key="idx"
+          @click="selectOption(idx + 1)"
+          :disabled="isAnswered"
+          :class="getOptionClass(idx + 1)"
+          class="w-full text-left p-4 rounded-xl border-2 font-medium transition duration-150 flex items-center justify-between group">
+          <span class="text-base sm:text-lg">{{ opt }}</span>
+          <span class="text-xs text-slate-400 opacity-60 group-hover:opacity-100 font-mono">[{{ ['A','B','C','D'][idx] }}]</span>
+        </button>
+      </div>
+
+      <!-- Explanation Box -->
+      <transition name="fade">
+        <div v-if="isAnswered" class="p-5 rounded-xl mb-8 border" :class="userAnswers[currentIndex] === currentQuestion.answer ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'">
+          <div class="flex items-center gap-2 font-bold text-base mb-2">
+            <span v-if="userAnswers[currentIndex] === currentQuestion.answer" class="text-emerald-600">✓ 正確！</span>
+            <span v-else class="text-rose-600">✗ 解答錯誤（正確答案為：{{ currentQuestion.answer }}）</span>
+          </div>
+          <p class="text-sm leading-relaxed opacity-90">{{ currentQuestion.explanation }}</p>
+        </div>
+      </transition>
+
+      <!-- Navigation / Next Button -->
+      <div class="flex justify-between items-center pt-4 border-t border-slate-100">
+        <button @click="prevQuestion" :disabled="currentIndex === 0" class="px-4 py-2 text-sm font-semibold text-slate-500 disabled:opacity-30 hover:text-slate-800 transition">
+          ← 上一題
+        </button>
+        
+        <button v-if="isAnswered && currentIndex < activeQuestions.length - 1" @click="nextQuestion" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+          <span>下一題</span>
+          <span class="text-xs bg-indigo-500 px-2 py-0.5 rounded font-mono">Enter ↵</span>
+        </button>
+
+        <button v-if="isAnswered && currentIndex === activeQuestions.length - 1" @click="finishQuiz" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+          <span>交卷結算</span>
+          <span class="text-xs bg-emerald-500 px-2 py-0.5 rounded font-mono">Enter ↵</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- 3. RESULT SCREEN -->
+    <main v-else-if="screen === 'result'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-2xl mx-auto w-full text-center">
+      
+      <!-- Praise Banner if 100% Correct -->
+      <div v-if="incorrectIndices.length === 0" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-6 mb-8 text-emerald-900 shadow-sm animate-bounce">
+        <div class="text-4xl mb-2">🎉</div>
+        <h3 class="text-2xl font-black mb-1">Good job! 堅持到底，值得肯定。</h3>
+        <p class="text-sm text-emerald-700">本次測驗題目完全正確！你的 N2 詞彙實力相當扎實！</p>
+      </div>
+
+      <div v-else class="mb-8">
+        <div class="text-4xl mb-2">📊</div>
+        <h2 class="text-2xl font-bold text-slate-800">測驗結果結算</h2>
+      </div>
+
+      <!-- Score Ring / Stats -->
+      <div class="grid grid-cols-3 gap-4 mb-8 bg-slate-50 p-6 rounded-2xl border border-slate-100">
+        <div>
+          <p class="text-xs text-slate-400 font-semibold mb-1">總題數</p>
+          <p class="text-2xl font-black text-slate-700">{{ activeQuestions.length }}</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-semibold mb-1">答對題數</p>
+          <p class="text-2xl font-black text-emerald-600">{{ activeQuestions.length - incorrectIndices.length }}</p>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-semibold mb-1">正確率</p>
+          <p class="text-2xl font-black text-indigo-600">{{ scorePercentage }}%</p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-3">
+        <button v-if="incorrectIndices.length > 0" @click="startRetryLoop" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-amber-100 transition text-base flex items-center justify-center gap-2">
+          <span>🔁 針對錯題重新測驗 ({{ incorrectIndices.length }}題)</span>
+        </button>
+
+        <button @click="resetToSetup" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow-md transition text-base">
+          返回主選單 / 重新設定
+        </button>
+      </div>
+    </main>
+
+    <footer class="mt-8 text-center text-xs text-slate-400">
+      JLPT N2 Smart Practice System • Single Page Application
+    </footer>
+  </div>
+
+  <script>
+    const ALL_QUESTIONS = [
+  {
+    "id": 1,
+    "category": "漢字讀法",
+    "question": "私たちは働く機会の【平等】を求めています。",
+    "options": [
+      "1. へいど",
+      "2. びょうどう",
+      "3. びょうど",
+      "4. へいどう"
+    ],
+    "answer": 2,
+    "explanation": "「平等」的正確讀音為「びょうどう」。注意「等」發長音「どう」。"
+  },
+  {
+    "id": 2,
+    "category": "漢字讀法",
+    "question": "事故のニュースが【続出】している。",
+    "options": [
+      "1. ぞくしゅつ",
+      "2. ぞくしゅち",
+      "3. しょくしゅつ",
+      "4. ぞくすつ"
+    ],
+    "answer": 1,
+    "explanation": "「続出」讀作「ぞくしゅつ」。意為連續發生。"
+  },
+  {
+    "id": 3,
+    "category": "漢字讀法",
+    "question": "ガラスの【破片】が床に散らばっている。",
+    "options": [
+      "1. はへん",
+      "2. はかた",
+      "3. ぱへん",
+      "4. はぺん"
+    ],
+    "answer": 1,
+    "explanation": "「破片」讀作「はへん」。意為碎片。"
+  },
+  {
+    "id": 4,
+    "category": "漢字讀法",
+    "question": "この場所は【地元】の人に愛されている。",
+    "options": [
+      "1. じもと",
+      "2. ちもと",
+      "3. じげん",
+      "4. ちげん"
+    ],
+    "answer": 1,
+    "explanation": "「地元」讀作「じもと」。意為在地、家鄉。"
+  },
+  {
+    "id": 5,
+    "category": "漢字讀法",
+    "question": "彼は批判に対して非常に【敏感】だ。",
+    "options": [
+      "1. びんかん",
+      "2. びんかね",
+      "3. びんこう",
+      "4. みんかん"
+    ],
+    "answer": 1,
+    "explanation": "「敏感」讀作「びんかん」。"
+  },
+  {
+    "id": 6,
+    "category": "漢字讀法",
+    "question": "彼は【利口】な子供で、すぐに理解した。",
+    "options": [
+      "1. りこう",
+      "2. りくち",
+      "3. きこう",
+      "4. りきゅう"
+    ],
+    "answer": 1,
+    "explanation": "「利口」讀作「りこう」。意為聰明、伶俐。"
+  },
+  {
+    "id": 7,
+    "category": "漢字讀法",
+    "question": "食品の長期【保存】方法を学ぶ。",
+    "options": [
+      "1. ほぞん",
+      "2. ほせん",
+      "3. ほうぞん",
+      "4. ほぞう"
+    ],
+    "answer": 1,
+    "explanation": "「保存」讀作「ほぞん」。"
+  },
+  {
+    "id": 8,
+    "category": "漢字讀法",
+    "question": "彼の反応はいつもより【鈍い】。",
+    "options": [
+      "1. にぶい",
+      "2. のろい",
+      "3. くらい",
+      "4. おそい"
+    ],
+    "answer": 1,
+    "explanation": "「鈍い」讀作「にぶい」。意為遲鈍。"
+  },
+  {
+    "id": 9,
+    "category": "漢字讀法",
+    "question": "毎朝のランニングが【日課】になっている。",
+    "options": [
+      "1. にっか",
+      "2. にちか",
+      "3. にっこう",
+      "4. にちぎょう"
+    ],
+    "answer": 1,
+    "explanation": "「日課」讀作「にっか」。意為例行公事。"
+  },
+  {
+    "id": 10,
+    "category": "漢字讀法",
+    "question": "彼女は【多彩】な才能を持っている。",
+    "options": [
+      "1. たさい",
+      "2. たいろ",
+      "3. おおいろ",
+      "4. たさく"
+    ],
+    "answer": 1,
+    "explanation": "「多彩」讀作「たさい」。意為豐富多彩。"
+  },
+  {
+    "id": 11,
+    "category": "漢字讀法",
+    "question": "電車を三回【乗り継ぐ】必要がある。",
+    "options": [
+      "1. のりつぐ",
+      "2. のりつぎ",
+      "3. のりつづ",
+      "4. のりつけ"
+    ],
+    "answer": 1,
+    "explanation": "「乗り継ぐ」讀作「のりつぐ」。意為轉乘。"
+  },
+  {
+    "id": 12,
+    "category": "漢字讀法",
+    "question": "相手を無理に【憎んで】はいけない。",
+    "options": [
+      "1. にくんで",
+      "2. うらんで",
+      "3. ねたんで",
+      "4. くだんで"
+    ],
+    "answer": 1,
+    "explanation": "「憎んで」讀作「にくんで」。意為憎恨。"
+  },
+  {
+    "id": 13,
+    "category": "漢字讀法",
+    "question": "街で【偶然】昔の友達に会った。",
+    "options": [
+      "1. ぐうぜん",
+      "2. ぐぜん",
+      "3. こうぜん",
+      "4. ぐうせん"
+    ],
+    "answer": 1,
+    "explanation": "「偶然」讀作「ぐうぜん」。"
+  },
+  {
+    "id": 14,
+    "category": "漢字讀法",
+    "question": "音や光の【刺激】を受ける。",
+    "options": [
+      "1. しげき",
+      "2. しかく",
+      "3. じげき",
+      "4. しこう"
+    ],
+    "answer": 1,
+    "explanation": "「刺激」讀作「しげき」。"
+  },
+  {
+    "id": 15,
+    "category": "漢字讀法",
+    "question": "みんなの前で大失敗して【恥】をかいた。",
+    "options": [
+      "1. はじ",
+      "2. しろ",
+      "3. はち",
+      "4. はず"
+    ],
+    "answer": 1,
+    "explanation": "「恥」讀作「はじ」。意為恥辱。"
+  },
+  {
+    "id": 16,
+    "category": "漢字讀法",
+    "question": "相手チームを【圧倒的】な差で破った。",
+    "options": [
+      "1. あっとうてき",
+      "2. あつとうてき",
+      "3. あっときてき",
+      "4. あつくしてき"
+    ],
+    "answer": 1,
+    "explanation": "「圧倒的」讀作「あっとうてき」。意為壓倒性。"
+  },
+  {
+    "id": 17,
+    "category": "漢字讀法",
+    "question": "私の【趣味】は山登りです。",
+    "options": [
+      "1. しゅみ",
+      "2. しゅうみ",
+      "3. じゅみ",
+      "4. しゅみち"
+    ],
+    "answer": 1,
+    "explanation": "「趣味」讀作「しゅみ」。"
+  },
+  {
+    "id": 18,
+    "category": "漢字讀法",
+    "question": "お茶の味が少し【濃い】。",
+    "options": [
+      "1. こい",
+      "2. あつい",
+      "3. ふかい",
+      "4. おもい"
+    ],
+    "answer": 1,
+    "explanation": "「濃い」讀作「こい」。"
+  },
+  {
+    "id": 19,
+    "category": "漢字讀法",
+    "question": "彼の【演技】はとても自然だった。",
+    "options": [
+      "1. えんぎ",
+      "2. えんき",
+      "3. えいき",
+      "4. えんぎょう"
+    ],
+    "answer": 1,
+    "explanation": "「演技」讀作「えんぎ」。"
+  },
+  {
+    "id": 20,
+    "category": "漢字讀法",
+    "question": "物価の上昇で【損】をした。",
+    "options": [
+      "1. そん",
+      "2. ざん",
+      "3. さい",
+      "4. ぞん"
+    ],
+    "answer": 1,
+    "explanation": "「損」讀作「そん」。意為損失。"
+  },
+  {
+    "id": 21,
+    "category": "漢字讀法",
+    "question": "世界情勢が【不安定】になっている。",
+    "options": [
+      "1. ふあんてい",
+      "2. ふあんじょう",
+      "3. ふあんてん",
+      "4. ぶあんてい"
+    ],
+    "answer": 1,
+    "explanation": "「不安定」讀作「ふあんてい」。"
+  },
+  {
+    "id": 22,
+    "category": "漢字讀法",
+    "question": "年齢とともに体力が【衰えた】。",
+    "options": [
+      "1. おとろえた",
+      "2. おとろえた",
+      "3. つえた",
+      "4. おとろえだ"
+    ],
+    "answer": 1,
+    "explanation": "「衰えた」讀作「おとろえた」。意為衰退。"
+  },
+  {
+    "id": 23,
+    "category": "漢字讀法",
+    "question": "【油断】は大敵だ。",
+    "options": [
+      "1. ゆだん",
+      "2. ゆたん",
+      "3. あぶらだん",
+      "4. ゆでん"
+    ],
+    "answer": 1,
+    "explanation": "「油断」讀作「ゆだん」。意為大意。"
+  },
+  {
+    "id": 24,
+    "category": "漢字讀法",
+    "question": "みんなで仕事の【分担】を決めた。",
+    "options": [
+      "1. ぶんたん",
+      "2. ぶんとう",
+      "3. ぶんどう",
+      "4. ぷんたん"
+    ],
+    "answer": 1,
+    "explanation": "「分担」讀作「ぶんたん」。"
+  },
+  {
+    "id": 25,
+    "category": "漢字讀法",
+    "question": "法律で規則を【定める】。",
+    "options": [
+      "1. さだめる",
+      "2. きめる",
+      "3. おさめる",
+      "4. とどめる"
+    ],
+    "answer": 1,
+    "explanation": "「定める」讀作「さだめる」。意為制定、確立。"
+  },
+  {
+    "id": 26,
+    "category": "漢字讀法",
+    "question": "不要な制度を【廃止】する。",
+    "options": [
+      "1. はいし",
+      "2. はいい",
+      "3. はいじ",
+      "4. ぱいし"
+    ],
+    "answer": 1,
+    "explanation": "「廃止」讀作「はいし」。意為廢除。"
+  },
+  {
+    "id": 27,
+    "category": "漢字讀法",
+    "question": "英語の【初歩】から勉強を始める。",
+    "options": [
+      "1. しょほ",
+      "2. はつほ",
+      "3. しょぽ",
+      "4. ういほ"
+    ],
+    "answer": 1,
+    "explanation": "「初歩」讀作「しょほ」。意為基礎、初步。"
+  },
+  {
+    "id": 28,
+    "category": "漢字讀法",
+    "question": "体力が【尽きる】まで走り切った。",
+    "options": [
+      "1. つきる",
+      "2. つく",
+      "3. つかれる",
+      "4. つき"
+    ],
+    "answer": 1,
+    "explanation": "「尽きる」讀作「つきる」。意為用盡。"
+  },
+  {
+    "id": 29,
+    "category": "漢字讀法",
+    "question": "足に【軽傷】を負った。",
+    "options": [
+      "1. けいしょう",
+      "2. けいじょう",
+      "3. けいしょう",
+      "4. かるしょう"
+    ],
+    "answer": 1,
+    "explanation": "「軽傷」讀作「けいしょう」。"
+  },
+  {
+    "id": 30,
+    "category": "漢字讀法",
+    "question": "家計の【負担】が大きくなる。",
+    "options": [
+      "1. ふたん",
+      "2. ふどう",
+      "3. ぶたん",
+      "4. ふとう"
+    ],
+    "answer": 1,
+    "explanation": "「負担」讀作「ふたん」。"
+  },
+  {
+    "id": 31,
+    "category": "漢字讀法",
+    "question": "鏡に自分の顔が【映った】。",
+    "options": [
+      "1. うつった",
+      "2. はえった",
+      "3. うつした",
+      "4. みえた"
+    ],
+    "answer": 1,
+    "explanation": "「映った」讀作「うつった」。"
+  },
+  {
+    "id": 32,
+    "category": "漢字讀法",
+    "question": "今月の【下旬】に出張する予定だ。",
+    "options": [
+      "1. げじゅん",
+      "2. かじゅん",
+      "3. げしゅん",
+      "4. しもじゅん"
+    ],
+    "answer": 1,
+    "explanation": "「下旬」讀作「げじゅん」。"
+  },
+  {
+    "id": 33,
+    "category": "漢字讀法",
+    "question": "交通ルールに【違反】してはいけない。",
+    "options": [
+      "1. いはん",
+      "2. いぱん",
+      "3. いはん",
+      "4. いはん"
+    ],
+    "answer": 1,
+    "explanation": "「違反」讀作「いはん」。"
+  },
+  {
+    "id": 34,
+    "category": "漢字讀法",
+    "question": "兵士たちは【勇ましい】姿で行進した。",
+    "options": [
+      "1. いさましい",
+      "2. たくましい",
+      "3. いさむ",
+      "4. いさまし"
+    ],
+    "answer": 1,
+    "explanation": "「勇ましい」讀作「いさましい」。意為勇敢。"
+  },
+  {
+    "id": 35,
+    "category": "漢字讀法",
+    "question": "彼女は【陽気】な性格で人気がある。",
+    "options": [
+      "1. ようき",
+      "2. ようけ",
+      "3. ひき",
+      "4. ようき"
+    ],
+    "answer": 1,
+    "explanation": "「陽気」讀作「ようき」。意為開朗。"
+  },
+  {
+    "id": 36,
+    "category": "漢字讀法",
+    "question": "事業をさらに【拡張】する。",
+    "options": [
+      "1. かくちょう",
+      "2. かくじょう",
+      "3. かくてい",
+      "4. かくちょう"
+    ],
+    "answer": 1,
+    "explanation": "「拡張」讀作「かくちょう」。"
+  },
+  {
+    "id": 37,
+    "category": "漢字讀法",
+    "question": "ここは【特殊】な技術が必要な分野だ。",
+    "options": [
+      "1. とくしゅ",
+      "2. とくしゅう",
+      "3. とくじゅ",
+      "4. とくしゅ"
+    ],
+    "answer": 1,
+    "explanation": "「特殊」讀作「とくしゅ」。"
+  },
+  {
+    "id": 38,
+    "category": "漢字讀法",
+    "question": "料理の【素材】の味を生かす。",
+    "options": [
+      "1. そざい",
+      "2. もとざい",
+      "3. そさい",
+      "4. そち"
+    ],
+    "answer": 1,
+    "explanation": "「素材」讀作「そざい」。"
+  },
+  {
+    "id": 39,
+    "category": "漢字讀法",
+    "question": "部屋の中に煙が【充満】している。",
+    "options": [
+      "1. じゅうまん",
+      "2. じゅまん",
+      "3. じゅんまん",
+      "4. じゅうまん"
+    ],
+    "answer": 1,
+    "explanation": "「充満」讀作「じゅうまん」。"
+  },
+  {
+    "id": 40,
+    "category": "漢字讀法",
+    "question": "台風で大きな【損害】が出た。",
+    "options": [
+      "1. そんがい",
+      "2. そんけい",
+      "3. そんかい",
+      "4. ぞんがい"
+    ],
+    "answer": 1,
+    "explanation": "「損害」讀作「そんがい」。"
+  },
+  {
+    "id": 41,
+    "category": "漢字書寫",
+    "question": "新入生をテニスサークルに【かんゆう】した。",
+    "options": [
+      "1. 勧誘",
+      "2. 勧遊",
+      "3. 観誘",
+      "4. 観遊"
+    ],
+    "answer": 1,
+    "explanation": "「かんゆう」寫作漢字為「勧誘」。"
+  },
+  {
+    "id": 42,
+    "category": "漢字書寫",
+    "question": "食べ物の長期【ほぞん】方法を確認する。",
+    "options": [
+      "1. 保存",
+      "2. 保全",
+      "3. 補存",
+      "4. 輔存"
+    ],
+    "answer": 1,
+    "explanation": "「ほぞん」寫作漢字為「保存」。"
+  },
+  {
+    "id": 43,
+    "category": "漢字書寫",
+    "question": "不適切な制度を【はいし】する。",
+    "options": [
+      "1. 廃止",
+      "2. 排止",
+      "3. 敗止",
+      "4. 廃私"
+    ],
+    "answer": 1,
+    "explanation": "「はいし」寫作漢字為「廃止」。"
+  },
+  {
+    "id": 44,
+    "category": "漢字書寫",
+    "question": "優勝を目指して【あらそって】いる。",
+    "options": [
+      "1. 争って",
+      "2. 競って",
+      "3. 戦って",
+      "4. 討って"
+    ],
+    "answer": 1,
+    "explanation": "「あらそって」寫作漢字為「争って」。"
+  },
+  {
+    "id": 45,
+    "category": "漢字書寫",
+    "question": "料理の【そざい】を慎重に選ぶ。",
+    "options": [
+      "1. 素材",
+      "2. 素財",
+      "3. 粗材",
+      "4. 素才"
+    ],
+    "answer": 1,
+    "explanation": "「そざい」寫作漢字為「素材」。"
+  },
+  {
+    "id": 46,
+    "category": "漢字書寫",
+    "question": "台風による大きな【そんがい】を受けた。",
+    "options": [
+      "1. 損害",
+      "2. 損街",
+      "3. 存害",
+      "4. 損失"
+    ],
+    "answer": 1,
+    "explanation": "「そんがい」寫作漢字為「損害」。"
+  },
+  {
+    "id": 47,
+    "category": "漢字書寫",
+    "question": "相手に対する【そんちょう】の気持ちを持つ。",
+    "options": [
+      "1. 尊重",
+      "2. 尊長",
+      "3. 忖度",
+      "4. 尊重"
+    ],
+    "answer": 1,
+    "explanation": "「そんちょう」寫作漢字為「尊重」。"
+  },
+  {
+    "id": 48,
+    "category": "漢字書寫",
+    "question": "彼の【えんぎ】は観客を魅了した。",
+    "options": [
+      "1. 演技",
+      "2. 演義",
+      "3. 演儀",
+      "4. 演宜"
+    ],
+    "answer": 1,
+    "explanation": "「えんぎ」寫作漢字為「演技」。"
+  },
+  {
+    "id": 49,
+    "category": "漢字書寫",
+    "question": "失敗の原因を【さいていしゅつ】する。",
+    "options": [
+      "1. 再提出",
+      "2. 最提出",
+      "3. 再提出",
+      "4. 再提示"
+    ],
+    "answer": 1,
+    "explanation": "「さいていしゅつ」寫作漢字為「再提出」。"
+  },
+  {
+    "id": 50,
+    "category": "漢字書寫",
+    "question": "【きせい】ラッシュで駅が混雑している。",
+    "options": [
+      "1. 帰省",
+      "2. 帰性",
+      "3. 既省",
+      "4. 帰精"
+    ],
+    "answer": 1,
+    "explanation": "「きせい」寫作漢字為「帰省」。"
+  },
+  {
+    "id": 51,
+    "category": "漢字書寫",
+    "question": "自分の【しゅみ】について語る。",
+    "options": [
+      "1. 趣味",
+      "2. 趣美",
+      "3. 首味",
+      "4. 主味"
+    ],
+    "answer": 1,
+    "explanation": "「しゅみ」寫作漢字為「趣味」。"
+  },
+  {
+    "id": 52,
+    "category": "漢字書寫",
+    "question": "計画を【かくちょう】して実施する。",
+    "options": [
+      "1. 拡張",
+      "2. 確張",
+      "3. 拡長",
+      "4. 拡頂"
+    ],
+    "answer": 1,
+    "explanation": "「かくちょう」寫作漢字為「拡張」。"
+  },
+  {
+    "id": 53,
+    "category": "漢字書寫",
+    "question": "彼の作品は非常に【いしょく】だ。",
+    "options": [
+      "1. 異色",
+      "2. 移色",
+      "3. 威色",
+      "4. 異飾"
+    ],
+    "answer": 1,
+    "explanation": "「いしょく」寫作漢字為「異色」。"
+  },
+  {
+    "id": 54,
+    "category": "漢字書寫",
+    "question": "理論を【じっせん】に移す。",
+    "options": [
+      "1. 実践",
+      "2. 実戦",
+      "3. 実銭",
+      "4. 実選"
+    ],
+    "answer": 1,
+    "explanation": "「じっせん」寫作漢字為「実践」。"
+  },
+  {
+    "id": 55,
+    "category": "漢字書寫",
+    "question": "商品の【ひょうか】が高い。",
+    "options": [
+      "1. 評価",
+      "2. 評課",
+      "3. 評価",
+      "4. 標価"
+    ],
+    "answer": 1,
+    "explanation": "「ひょうか」寫作漢字為「評価」。"
+  },
+  {
+    "id": 56,
+    "category": "漢字書寫",
+    "question": "自分の立場を【うちあける】。",
+    "options": [
+      "1. 打ち明ける",
+      "2. 打ち開ける",
+      "3. 打明ける",
+      "4. 空ち明ける"
+    ],
+    "answer": 1,
+    "explanation": "「うちあける」寫作漢字為「打ち明ける」。"
+  },
+  {
+    "id": 57,
+    "category": "漢字書寫",
+    "question": "製品の【けっかん】が見つかった。",
+    "options": [
+      "1. 欠陥",
+      "2. 欠官",
+      "3. 缺陥",
+      "4. 結陥"
+    ],
+    "answer": 1,
+    "explanation": "「けっかん」寫作漢字為「欠陥」。"
+  },
+  {
+    "id": 58,
+    "category": "漢字書寫",
+    "question": "現役を【いんたい】することを決めた。",
+    "options": [
+      "1. 引退",
+      "2. 隠退",
+      "3. 印退",
+      "4. 引隊"
+    ],
+    "answer": 1,
+    "explanation": "「いんたい」寫作漢字為「引退」。"
+  },
+  {
+    "id": 59,
+    "category": "漢字書寫",
+    "question": "設備を【かくじゅう】する。",
+    "options": [
+      "1. 拡充",
+      "2. 確充",
+      "3. 拡重",
+      "4. 拡縦"
+    ],
+    "answer": 1,
+    "explanation": "「かくじゅう」寫作漢字為「拡充」。"
+  },
+  {
+    "id": 60,
+    "category": "漢字書寫",
+    "question": "大きな声で【せいえん】を送る。",
+    "options": [
+      "1. 声援",
+      "2. 清援",
+      "3. 声縁",
+      "4. 精援"
+    ],
+    "answer": 1,
+    "explanation": "「せいえん」寫作漢字為「声援」。"
+  },
+  {
+    "id": 61,
+    "category": "漢字書寫",
+    "question": "不良品を【へんぴん】する。",
+    "options": [
+      "1. 返品",
+      "2. 返品",
+      "3. 返物品",
+      "4. 返質"
+    ],
+    "answer": 1,
+    "explanation": "「へんぴん」寫作漢字為「返品」。"
+  },
+  {
+    "id": 62,
+    "category": "漢字書寫",
+    "question": "彼の【らんぼう】な振る舞いを注意する。",
+    "options": [
+      "1. 乱暴",
+      "2. 濫暴",
+      "3. 乱坊",
+      "4. 蘭暴"
+    ],
+    "answer": 1,
+    "explanation": "「らんぼう」寫作漢字為「乱暴」。"
+  },
+  {
+    "id": 63,
+    "category": "漢字書寫",
+    "question": "今月の【げじゅん】に旅行に行く。",
+    "options": [
+      "1. 下旬",
+      "2. 下順",
+      "3. 下准",
+      "4. 夏旬"
+    ],
+    "answer": 1,
+    "explanation": "「げじゅん」寫作漢字為「下旬」。"
+  },
+  {
+    "id": 64,
+    "category": "漢字書寫",
+    "question": "規則に【いはん】する行為。",
+    "options": [
+      "1. 違反",
+      "2. 違判",
+      "3. 違班",
+      "4. 偉反"
+    ],
+    "answer": 1,
+    "explanation": "「いはん」寫作漢字為「違反」。"
+  },
+  {
+    "id": 65,
+    "category": "漢字書寫",
+    "question": "【とくしゅ】な訓練を受ける。",
+    "options": [
+      "1. 特殊",
+      "2. 特主",
+      "3. 特別",
+      "4. 特種"
+    ],
+    "answer": 1,
+    "explanation": "「とくしゅ」寫作漢字為「特殊」。"
+  },
+  {
+    "id": 66,
+    "category": "漢字書寫",
+    "question": "【じもと】の警察に通報する。",
+    "options": [
+      "1. 地元",
+      "2. 地基",
+      "3. 地方",
+      "4. 地本"
+    ],
+    "answer": 1,
+    "explanation": "「じもと」寫作漢字為「地元」。"
+  },
+  {
+    "id": 67,
+    "category": "漢字書寫",
+    "question": "仕事の【ぶんたん】を調整する。",
+    "options": [
+      "1. 分担",
+      "2. 分短",
+      "3. 分端",
+      "4. 文担"
+    ],
+    "answer": 1,
+    "explanation": "「ぶんたん」寫作漢字為「分担」。"
+  },
+  {
+    "id": 68,
+    "category": "漢字書寫",
+    "question": "【しょほ】的なミスをなくす。",
+    "options": [
+      "1. 初歩",
+      "2. 初保",
+      "3. 諸歩",
+      "4. 初甫"
+    ],
+    "answer": 1,
+    "explanation": "「しょほ」寫作漢字為「初歩」。"
+  },
+  {
+    "id": 69,
+    "category": "漢字書寫",
+    "question": "手首に【けいしょう】を負う。",
+    "options": [
+      "1. 軽傷",
+      "2. 軽障",
+      "3. 軽商",
+      "4. 軽掌"
+    ],
+    "answer": 1,
+    "explanation": "「けいしょう」寫作漢字為「軽傷」。"
+  },
+  {
+    "id": 70,
+    "category": "漢字書寫",
+    "question": "精神的な【ふたん】を減らす。",
+    "options": [
+      "1. 負担",
+      "2. 負短",
+      "3. 負端",
+      "4. 府担"
+    ],
+    "answer": 1,
+    "explanation": "「ふたん」寫作漢字為「負担」。"
+  },
+  {
+    "id": 71,
+    "category": "漢字書寫",
+    "question": "兵士たちの【いさましい】行進。",
+    "options": [
+      "1. 勇ましい",
+      "2. 勇しい",
+      "3. 勇真しい",
+      "4. 優ましい"
+    ],
+    "answer": 1,
+    "explanation": "「いさましい」寫作漢字為「勇ましい」。"
+  },
+  {
+    "id": 72,
+    "category": "漢字書寫",
+    "question": "太陽が射して【ようき】な日になった。",
+    "options": [
+      "1. 陽気",
+      "2. 洋気",
+      "3. 揚気",
+      "4. 陽機"
+    ],
+    "answer": 1,
+    "explanation": "「ようき」寫作漢字為「陽気」。"
+  },
+  {
+    "id": 73,
+    "category": "漢字書寫",
+    "question": "途中で【ひきかえす】ことにした。",
+    "options": [
+      "1. 引き返す",
+      "2. 引返す",
+      "3. 引き帰す",
+      "4. 引反す"
+    ],
+    "answer": 1,
+    "explanation": "「ひきかえす」寫作漢字為「引き返す」。"
+  },
+  {
+    "id": 74,
+    "category": "漢字書寫",
+    "question": "病気のときは【かかりつけ】の医師に相談する。",
+    "options": [
+      "1. かかりつけ",
+      "2. 掛かり付け",
+      "3. 係りつけ",
+      "4. 架かりつけ"
+    ],
+    "answer": 1,
+    "explanation": "「かかりつけ」通常記為「かかりつけ」或「かかりつけ医」。"
+  },
+  {
+    "id": 75,
+    "category": "漢字書寫",
+    "question": "部屋に煙が【じゅうまん】する。",
+    "options": [
+      "1. 充満",
+      "2. 重満",
+      "3. 住満",
+      "4. 充漫"
+    ],
+    "answer": 1,
+    "explanation": "「じゅうまん」寫作漢字為「充満」。"
+  },
+  {
+    "id": 76,
+    "category": "漢字書寫",
+    "question": "ページの角を【めくる】。",
+    "options": [
+      "1. めくる",
+      "2. 捲る",
+      "3. 転る",
+      "4. 翻る"
+    ],
+    "answer": 1,
+    "explanation": "「めくる」通常寫成平假名或「めくる」。"
+  },
+  {
+    "id": 77,
+    "category": "漢字書寫",
+    "question": "相手を倒して【たおす】。",
+    "options": [
+      "1. 倒す",
+      "2. 倒す",
+      "3. 倒す",
+      "4. 倒す"
+    ],
+    "answer": 1,
+    "explanation": "「たおす」寫作漢字為「倒す」。"
+  },
+  {
+    "id": 78,
+    "category": "漢字書寫",
+    "question": "山道は【けわしい】。",
+    "options": [
+      "1. 険しい",
+      "2. 険しい",
+      "3. 峻しい",
+      "4. 険しい"
+    ],
+    "answer": 1,
+    "explanation": "「けわしい」寫作漢字為「険しい」。"
+  },
+  {
+    "id": 79,
+    "category": "漢字書寫",
+    "question": "【ひかくてき】簡単に解ける。",
+    "options": [
+      "1. 比較的",
+      "2. 比確的",
+      "3. 比較点",
+      "4. 比格的"
+    ],
+    "answer": 1,
+    "explanation": "「ひかくてき」寫作漢字為「比較的」。"
+  },
+  {
+    "id": 80,
+    "category": "漢字書寫",
+    "question": "気温が【かこう】する。",
+    "options": [
+      "1. 下降",
+      "2. 下工",
+      "3. 下考",
+      "4. 下校"
+    ],
+    "answer": 1,
+    "explanation": "「かこう」寫作漢字為「下降」。"
+  },
+  {
+    "id": 81,
+    "category": "詞語構成",
+    "question": "今は(__)制度からの移行時期だ。",
+    "options": [
+      "1. 先",
+      "2. 旧",
+      "3. 昔",
+      "4. 元"
+    ],
+    "answer": 2,
+    "explanation": "「旧制度（きゅうせいど）」意為舊制度。"
+  },
+  {
+    "id": 82,
+    "category": "詞語構成",
+    "question": "会社の(__)社長が挨拶に立った。",
+    "options": [
+      "1. 旧",
+      "2. 元",
+      "3. 先",
+      "4. 昔"
+    ],
+    "answer": 2,
+    "explanation": "修飾職務前任者用「元（モト）」，如「元社長」。"
+  },
+  {
+    "id": 83,
+    "category": "詞語構成",
+    "question": "今回は(__)規模なイベントを開催する。",
+    "options": [
+      "1. 大",
+      "2. 多",
+      "3. 高",
+      "4. 長"
+    ],
+    "answer": 1,
+    "explanation": "「大規模（だいきぼ）」意為大規模。"
+  },
+  {
+    "id": 84,
+    "category": "詞語構成",
+    "question": "彼の流派は(__)流として知られている。",
+    "options": [
+      "1. 本",
+      "2. 大",
+      "3. 我",
+      "4. 独自"
+    ],
+    "answer": 3,
+    "explanation": "「我流（がりゅう）」意為自創流派、獨特風格。"
+  },
+  {
+    "id": 85,
+    "category": "詞語構成",
+    "question": "契約を締結する(__)に確認する。",
+    "options": [
+      "1. 際",
+      "2. 時",
+      "3. 間",
+      "4. 前"
+    ],
+    "answer": 1,
+    "explanation": "「～の際（さい）に」意為在～之際。"
+  },
+  {
+    "id": 86,
+    "category": "詞語構成",
+    "question": "書類を(__)提出してください。",
+    "options": [
+      "1. 再",
+      "2. 新",
+      "3. 返",
+      "4. 重"
+    ],
+    "answer": 1,
+    "explanation": "「再提出（さいていしゅつ）」意為重新提交。"
+  },
+  {
+    "id": 87,
+    "category": "詞語構成",
+    "question": "彼は(__)出身で都会の生活に慣れている。",
+    "options": [
+      "1. 都会育ち",
+      "2. 都会生まれ",
+      "3. 都会人",
+      "4. 都会者"
+    ],
+    "answer": 1,
+    "explanation": "「都會育ち（とかいそだち）」意為在都市長大。"
+  },
+  {
+    "id": 88,
+    "category": "詞語構成",
+    "question": "今日はこれで(__)仕事が終わった。",
+    "options": [
+      "1. 一",
+      "2. 初",
+      "3. 全",
+      "4. 大"
+    ],
+    "answer": 1,
+    "explanation": "「一仕事（ひとしごと）」意為做完一項重大工作。"
+  },
+  {
+    "id": 89,
+    "category": "詞語構成",
+    "question": "製品の(__)期トラブルに対応する。",
+    "options": [
+      "1. 初",
+      "2. 前",
+      "3. 早",
+      "4. 始"
+    ],
+    "answer": 1,
+    "explanation": "「初期（しょき）」意為初期。"
+  },
+  {
+    "id": 90,
+    "category": "詞語構成",
+    "question": "バスを(__)継いで目的地に向かう。",
+    "options": [
+      "1. 乗り",
+      "2. 行き",
+      "3. 買い",
+      "4. 見"
+    ],
+    "answer": 1,
+    "explanation": "「乗り継ぐ（のりつぐ）」意為轉乘。"
+  },
+  {
+    "id": 91,
+    "category": "詞語構成",
+    "question": "彼は(__)性格でみんなに好かれる。",
+    "options": [
+      "1. 陽気な",
+      "2. 明るいな",
+      "3. 活気な",
+      "4. 元気な"
+    ],
+    "answer": 1,
+    "explanation": "「陽気な」意為性格開朗。"
+  },
+  {
+    "id": 92,
+    "category": "詞語構成",
+    "question": "彼は(__)つけの病院に向かった。",
+    "options": [
+      "1. かかり",
+      "2. ゆき",
+      "3. いつも",
+      "4. なじみ"
+    ],
+    "answer": 1,
+    "explanation": "「かかりつけ」表示常去熟識的（如病院）。"
+  },
+  {
+    "id": 93,
+    "category": "詞語構成",
+    "question": "新商品の(__)ターゲットを絞る。",
+    "options": [
+      "1. メイン",
+      "2. ターゲット",
+      "3. ゲスト",
+      "4. フォーカス"
+    ],
+    "answer": 2,
+    "explanation": "「ターゲット（Target）」意為目標對象。"
+  },
+  {
+    "id": 94,
+    "category": "詞語構成",
+    "question": "その地域(__)の文化が残っている。",
+    "options": [
+      "1. 独特",
+      "2. 独自",
+      "3. 特殊",
+      "4. 特別"
+    ],
+    "answer": 1,
+    "explanation": "「～独特（どくとく）の」表示該地區獨有的。"
+  },
+  {
+    "id": 95,
+    "category": "詞語構成",
+    "question": "今週は(__)日中雨が降っていた。",
+    "options": [
+      "1. 終",
+      "2. 全",
+      "3. 毎",
+      "4. 満"
+    ],
+    "answer": 1,
+    "explanation": "「終日（しゅうじつ）」意為整天。"
+  },
+  {
+    "id": 96,
+    "category": "詞語構成",
+    "question": "彼は(__)感の鋭い人だ。",
+    "options": [
+      "1. 敏感",
+      "2. 気配",
+      "3. 感受",
+      "4. 直感"
+    ],
+    "answer": 2,
+    "explanation": "「気配（けはい）」意為氣息、跡象。"
+  },
+  {
+    "id": 97,
+    "category": "詞語構成",
+    "question": "事業をさらに(__)充する計画だ。",
+    "options": [
+      "1. 拡",
+      "2. 増",
+      "3. 大",
+      "4. 加"
+    ],
+    "answer": 1,
+    "explanation": "「拡充（かくじゅう）」意為擴充。"
+  },
+  {
+    "id": 98,
+    "category": "詞語構成",
+    "question": "客からの(__)品を受け付ける。",
+    "options": [
+      "1. 返",
+      "2. 退",
+      "3. 戻",
+      "4. 交換"
+    ],
+    "answer": 1,
+    "explanation": "「返品（へんぴん）」意為退貨。"
+  },
+  {
+    "id": 99,
+    "category": "詞語構成",
+    "question": "危険なので(__)暴な運転はやめなさい。",
+    "options": [
+      "1. 乱",
+      "2. 荒",
+      "3. 激",
+      "4. 暴"
+    ],
+    "answer": 1,
+    "explanation": "「乱暴（らんぼう）」意為粗暴。"
+  },
+  {
+    "id": 100,
+    "category": "詞語構成",
+    "question": "この地域は自然が(__)かだ。",
+    "options": [
+      "1. 豊",
+      "2. 富",
+      "3. 盛",
+      "4. 満"
+    ],
+    "answer": 1,
+    "explanation": "「豊か（ゆたか）」意為豐富、富裕。"
+  },
+  {
+    "id": 101,
+    "category": "詞語構成",
+    "question": "彼は(__)技術を持っている。",
+    "options": [
+      "1. 高度な",
+      "2. 大切な",
+      "3. 重大な",
+      "4. 猛烈な"
+    ],
+    "answer": 1,
+    "explanation": "「高度な技術」表示高超技術。"
+  },
+  {
+    "id": 102,
+    "category": "詞語構成",
+    "question": "(__)不満が溜まっている。",
+    "options": [
+      "1. 不安",
+      "2. 不平",
+      "3. 不足",
+      "4. 不利"
+    ],
+    "answer": 2,
+    "explanation": "「不平不満」為常見四字成語組合。"
+  },
+  {
+    "id": 103,
+    "category": "詞語構成",
+    "question": "契約書に(__)印を押す。",
+    "options": [
+      "1. 実",
+      "2. 認",
+      "3. 押",
+      "4. 簽"
+    ],
+    "answer": 1,
+    "explanation": "「実印（じついん）」為蓋章印鑑。"
+  },
+  {
+    "id": 104,
+    "category": "詞語構成",
+    "question": "これは(__)効なチケットだ。",
+    "options": [
+      "1. 有",
+      "2. 無",
+      "3. 實",
+      "4. 成"
+    ],
+    "answer": 1,
+    "explanation": "「有效（ゆうこう）」意為有效的。"
+  },
+  {
+    "id": 105,
+    "category": "詞語構成",
+    "question": "彼の発言は(__)規則的だ。",
+    "options": [
+      "1. 不",
+      "2. 非",
+      "3. 未",
+      "4. 無"
+    ],
+    "answer": 1,
+    "explanation": "「不規則（ふきそく）」意為不規則。"
+  },
+  {
+    "id": 106,
+    "category": "詞語構成",
+    "question": "彼女は(__)経験者だ。",
+    "options": [
+      "1. 未",
+      "2. 不",
+      "3. 無",
+      "4. 非"
+    ],
+    "answer": 1,
+    "explanation": "「未経験者（みけいけんしゃ）」意為無經驗者。"
+  },
+  {
+    "id": 107,
+    "category": "詞語構成",
+    "question": "事故の(__)原因を調査する。",
+    "options": [
+      "1. 根本",
+      "2. 基本",
+      "3. 元本",
+      "4. 大本"
+    ],
+    "answer": 1,
+    "explanation": "「根本原因（こんぽんげんいん）」意為根本原因。"
+  },
+  {
+    "id": 108,
+    "category": "詞語構成",
+    "question": "(__)常事態が発生した。",
+    "options": [
+      "1. 非",
+      "2. 不",
+      "3. 未",
+      "4. 無"
+    ],
+    "answer": 1,
+    "explanation": "「非常事態（ひじょうじたい）」意為緊急/非常狀況。"
+  },
+  {
+    "id": 109,
+    "category": "詞語構成",
+    "question": "それは(__)常識な行動だ。",
+    "options": [
+      "1. 非",
+      "2. 無",
+      "3. 不",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「非常識（ひじょうしき）」意為缺乏常識。"
+  },
+  {
+    "id": 110,
+    "category": "詞語構成",
+    "question": "(__)責任な態度をとる。",
+    "options": [
+      "1. 無",
+      "2. 不",
+      "3. 非",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「無責任（むせきにん）」意為不負責任。"
+  },
+  {
+    "id": 111,
+    "category": "詞語構成",
+    "question": "(__)意識のまま運ばれた。",
+    "options": [
+      "1. 無",
+      "2. 不",
+      "3. 非",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「無意識（むいしき）」意為無意識。"
+  },
+  {
+    "id": 112,
+    "category": "詞語構成",
+    "question": "(__)公式な発表を行う。",
+    "options": [
+      "1. 非",
+      "2. 不",
+      "3. 未",
+      "4. 無"
+    ],
+    "answer": 1,
+    "explanation": "「非公式（ひこうしき）」意為非官方。"
+  },
+  {
+    "id": 113,
+    "category": "詞語構成",
+    "question": "(__)関心な態度を示す。",
+    "options": [
+      "1. 無",
+      "2. 不",
+      "3. 非",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「無関心（むかんしん）」意為不關心。"
+  },
+  {
+    "id": 114,
+    "category": "詞語構成",
+    "question": "(__)考慮な発言。",
+    "options": [
+      "1. 配",
+      "2. 配慮",
+      "3. 不",
+      "4. 照"
+    ],
+    "answer": 2,
+    "explanation": "「配慮不足」或「無配慮」。"
+  },
+  {
+    "id": 115,
+    "category": "詞語構成",
+    "question": "(__)正確なデータを入力する。",
+    "options": [
+      "1. 不",
+      "2. 非",
+      "3. 無",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「不正確（ふせいかく）」意為不準確。"
+  },
+  {
+    "id": 116,
+    "category": "詞語構成",
+    "question": "(__)完成の作品。",
+    "options": [
+      "1. 未",
+      "2. 不",
+      "3. 無",
+      "4. 非"
+    ],
+    "answer": 1,
+    "explanation": "「未完成（みかんせい）」意為未完成。"
+  },
+  {
+    "id": 117,
+    "category": "詞語構成",
+    "question": "(__)自然な動き。",
+    "options": [
+      "1. 不",
+      "2. 非",
+      "3. 無",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「不自然（ふしぜん）」意為不自然。"
+  },
+  {
+    "id": 118,
+    "category": "詞語構成",
+    "question": "(__)準備のまま臨む。",
+    "options": [
+      "1. 無",
+      "2. 不",
+      "3. 未",
+      "4. 非"
+    ],
+    "answer": 1,
+    "explanation": "「無準備（むじゅんび）」或「準備不足」。"
+  },
+  {
+    "id": 119,
+    "category": "詞語構成",
+    "question": "(__)可能な要求。",
+    "options": [
+      "1. 不",
+      "2. 非",
+      "3. 無",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「不可能（ふかのう）」意為不可能。"
+  },
+  {
+    "id": 120,
+    "category": "詞語構成",
+    "question": "(__)公平な判断。",
+    "options": [
+      "1. 不",
+      "2. 非",
+      "3. 無",
+      "4. 未"
+    ],
+    "answer": 1,
+    "explanation": "「不公平（ふこうへい）」意為不公平。"
+  },
+  {
+    "id": 121,
+    "category": "前後關係",
+    "question": "その会にはぜひ出席したいのですが、(__)ほかに予定が入ってるんです。",
+    "options": [
+      "1. せっかく",
+      "2. うっかり",
+      "3. あいにく",
+      "4. わざわざ"
+    ],
+    "answer": 3,
+    "explanation": "「あいにく」意為不巧、偏偏，常用於遺憾拒絕之場合。"
+  },
+  {
+    "id": 122,
+    "category": "前後關係",
+    "question": "台風の接近により、被害が(__)している。",
+    "options": [
+      "1. 続出",
+      "2. 発生",
+      "3. 増加",
+      "4. 拡大"
+    ],
+    "answer": 1,
+    "explanation": "「続出（ぞくしゅつ）」表示接連不斷發生。"
+  },
+  {
+    "id": 123,
+    "category": "前後關係",
+    "question": "風が強くて花粉が(__)いる。",
+    "options": [
+      "1. 飛び散って",
+      "2. 落ちて",
+      "3. 流れて",
+      "4. 消えて"
+    ],
+    "answer": 1,
+    "explanation": "「飛び散る（とびちる）」意為四處飛散。"
+  },
+  {
+    "id": 124,
+    "category": "前後關係",
+    "question": "彼女は(__)な性格なので、言葉遣いに気をつけよう。",
+    "options": [
+      "1. 敏感",
+      "2. 鈍い",
+      "3. 粗暴",
+      "4. 陽気"
+    ],
+    "answer": 1,
+    "explanation": "句意為「她性格敏感，說話要注意用語」。"
+  },
+  {
+    "id": 125,
+    "category": "前後關係",
+    "question": "彼は先生の質問に対して(__)うつむいた。",
+    "options": [
+      "1. しずかに",
+      "2. うつむいて",
+      "3. 黙って",
+      "4. 慌てて"
+    ],
+    "answer": 3,
+    "explanation": "「黙ってうつむいた」表示沉默低頭。"
+  },
+  {
+    "id": 126,
+    "category": "前後關係",
+    "question": "暗い道は危険だから、(__)歩きなさい。",
+    "options": [
+      "1. 用心して",
+      "2. 油断して",
+      "3. 慌てて",
+      "4. 喜んで"
+    ],
+    "answer": 1,
+    "explanation": "「用心（ようじん）して」意為小心謹慎。"
+  },
+  {
+    "id": 127,
+    "category": "前後關係",
+    "question": "彼の説明は(__)て、何が言いたいのかわからない。",
+    "options": [
+      "1. くどく",
+      "2. さっぱりし",
+      "3. 明瞭で",
+      "4. 短く"
+    ],
+    "answer": 1,
+    "explanation": "「くどくて」意為囉嗦、冗長。"
+  },
+  {
+    "id": 128,
+    "category": "前後關係",
+    "question": "反応が(__)ので、相手の気持ちが読み取れない。",
+    "options": [
+      "1. 鈍い",
+      "2. 鋭い",
+      "3. 早い",
+      "4. 強い"
+    ],
+    "answer": 1,
+    "explanation": "「鈍い（にぶい）」意為遲鈍。"
+  },
+  {
+    "id": 129,
+    "category": "前後關係",
+    "question": "相手の失言に(__)を隠せない。",
+    "options": [
+      "1. 憎しみ",
+      "2. 感謝",
+      "3. 喜び",
+      "4. 期待"
+    ],
+    "answer": 1,
+    "explanation": "「憎しみ（にくしみ）」表示憎恨、厭惡。"
+  },
+  {
+    "id": 130,
+    "category": "前後關係",
+    "question": "大会で(__)優勝を果たした。",
+    "options": [
+      "1. 圧倒的",
+      "2. 偶然",
+      "3. 不安",
+      "4. わずか"
+    ],
+    "answer": 1,
+    "explanation": "「圧倒的（あっとうてき）に」意為以壓倒性姿態。"
+  },
+  {
+    "id": 131,
+    "category": "前後關係",
+    "question": "スープが薄かったので、塩を足して味を(__)した。",
+    "options": [
+      "1. 濃く",
+      "2. 薄く",
+      "3. 甘く",
+      "4. 辛く"
+    ],
+    "answer": 1,
+    "explanation": "「濃く（こく）する」意為加濃。"
+  },
+  {
+    "id": 132,
+    "category": "前後關係",
+    "question": "試験の前だから(__)がかかる。",
+    "options": [
+      "1. プレッシャー",
+      "2. チャンス",
+      "3. アイデア",
+      "4. ターゲット"
+    ],
+    "answer": 1,
+    "explanation": "「プレッシャーがかかる」意為感到承受壓力。"
+  },
+  {
+    "id": 133,
+    "category": "前後關係",
+    "question": "態度が(__)で、賛成なのか反対なのか分からない。",
+    "options": [
+      "1. あいまい",
+      "2. 明確",
+      "3. 真剣",
+      "4. 著しい"
+    ],
+    "answer": 1,
+    "explanation": "「あいまい」意為模稜兩可、不明確。"
+  },
+  {
+    "id": 134,
+    "category": "前後關係",
+    "question": "油断すると(__)目にあうよ。",
+    "options": [
+      "1. 痛い",
+      "2. 甘い",
+      "3. 楽しい",
+      "4. 素晴らしい"
+    ],
+    "answer": 1,
+    "explanation": "「痛い目にあう」意為吃苦頭、受教訓。"
+  },
+  {
+    "id": 135,
+    "category": "前後關係",
+    "question": "仕事の(__)がうまくいき、予定より早く終わった。",
+    "options": [
+      "1. 分担",
+      "2. 集中",
+      "3. 停止",
+      "4. 違反"
+    ],
+    "answer": 1,
+    "explanation": "「分担（ぶんたん）」意為分工合約。"
+  },
+  {
+    "id": 136,
+    "category": "前後關係",
+    "question": "最近、このあたりも治安が(__)なってきた。",
+    "options": [
+      "1. 物騒に",
+      "2. 安全に",
+      "3. 賑やかに",
+      "4. 靜かに"
+    ],
+    "answer": 1,
+    "explanation": "「物騒（ぶっそう）になってきた」意為變得危險不安。"
+  },
+  {
+    "id": 137,
+    "category": "前後關係",
+    "question": "試験に落ちて深く(__)いる。",
+    "options": [
+      "1. 落ち込んで",
+      "2. 喜んで",
+      "3. 興奮して",
+      "4. 威張って"
+    ],
+    "answer": 1,
+    "explanation": "「落ち込む（おちこむ）」意為沮喪情緒低落。"
+  },
+  {
+    "id": 138,
+    "category": "前後關係",
+    "question": "彼は(__)の力で頑張った。",
+    "options": [
+      "1. 精いっぱい",
+      "2. いいかげん",
+      "3. てきとう",
+      "4. わずか"
+    ],
+    "answer": 1,
+    "explanation": "「精いっぱい（せいいっぱい）」意為竭盡全力。"
+  },
+  {
+    "id": 139,
+    "category": "前後關係",
+    "question": "困っている人に(__)して手を差し伸べた。",
+    "options": [
+      "1. 同情",
+      "2. 批判",
+      "3. 嫉妬",
+      "4. 無視"
+    ],
+    "answer": 1,
+    "explanation": "「同情（どうじょう）する」意為同情共鳴。"
+  },
+  {
+    "id": 140,
+    "category": "前後關係",
+    "question": "長年続いた制度を(__)することが決まった。",
+    "options": [
+      "1. 廃止",
+      "2. 拡張",
+      "3. 継続",
+      "4. 推進"
+    ],
+    "answer": 1,
+    "explanation": "「廃止（はいし）する」意為廢除。"
+  },
+  {
+    "id": 141,
+    "category": "前後關係",
+    "question": "彼の(__)な態度にみんな腹を立てている。",
+    "options": [
+      "1. だらしない",
+      "2. 丁寧な",
+      "3. 真剣な",
+      "4. 控えめな"
+    ],
+    "answer": 1,
+    "explanation": "「だらしない」意為散漫邋遢。"
+  },
+  {
+    "id": 142,
+    "category": "前後關係",
+    "question": "危険を感じて(__)その場を離れた。",
+    "options": [
+      "1. 即座に",
+      "2. 徐々に",
+      "3. たまに",
+      "4. 滅多に"
+    ],
+    "answer": 1,
+    "explanation": "「即座に（そくざに）」意為立刻、馬上。"
+  },
+  {
+    "id": 143,
+    "category": "前後關係",
+    "question": "食料が(__)てしまい、ピンチに陥った。",
+    "options": [
+      "1. 尽き",
+      "2. 増え",
+      "3. 溢れ",
+      "4. 残っ"
+    ],
+    "answer": 1,
+    "explanation": "「尽きる（つきる）」意為用盡耗盡。"
+  },
+  {
+    "id": 144,
+    "category": "前後關係",
+    "question": "全員に(__)機会が与えられるべきだ。",
+    "options": [
+      "1. 等しく",
+      "2. 偏って",
+      "3. 差別して",
+      "4. 特別"
+    ],
+    "answer": 1,
+    "explanation": "「等しく（ひとしく）」意為同樣地、平等地。"
+  },
+  {
+    "id": 145,
+    "category": "前後關係",
+    "question": "相手の過失を見(__)てあげる。",
+    "options": [
+      "1. 逃して",
+      "2. 捉えて",
+      "3. 責めて",
+      "4. 褒めて"
+    ],
+    "answer": 1,
+    "explanation": "「見逃す（みのがす）」意為放過、不追究。"
+  },
+  {
+    "id": 146,
+    "category": "前後關係",
+    "question": "途中で危険だと気づき、(__)ことにした。",
+    "options": [
+      "1. 引き返す",
+      "2. 進む",
+      "3. 飛び込む",
+      "4. 立ち止まる"
+    ],
+    "answer": 1,
+    "explanation": "「引き返す（ひきかえす）」意為折返。"
+  },
+  {
+    "id": 147,
+    "category": "前後關係",
+    "question": "練習を重ねて(__)上手になった。",
+    "options": [
+      "1. 一層",
+      "2. 全く",
+      "3. 決して",
+      "4. 少しも"
+    ],
+    "answer": 1,
+    "explanation": "「一層（いっそう）」意為更加、更進一步。"
+  },
+  {
+    "id": 148,
+    "category": "前後關係",
+    "question": "涙で目元が(__)痛む。",
+    "options": [
+      "1. しみて",
+      "2. 潤って",
+      "3. 乾いて",
+      "4. 腫れて"
+    ],
+    "answer": 1,
+    "explanation": "「しみる」意為滲透刺激痛。"
+  },
+  {
+    "id": 149,
+    "category": "前後關係",
+    "question": "本を(__)て熱心に読んでいる。",
+    "options": [
+      "1. めくっ",
+      "2. 破っ",
+      "3. 閉じ",
+      "4. 畳ん"
+    ],
+    "answer": 1,
+    "explanation": "「めくる」意為翻閱書頁。"
+  },
+  {
+    "id": 150,
+    "category": "前後關係",
+    "question": "道が(__)くて登るのが大変だ。",
+    "options": [
+      "1. 険し",
+      "2. 平ら",
+      "3. 緩やか",
+      "4. 広い"
+    ],
+    "answer": 1,
+    "explanation": "「険しい（けわしい）」意為陡峭險峻。"
+  },
+  {
+    "id": 151,
+    "category": "前後關係",
+    "question": "今年の売上は昨年より(__)低い。",
+    "options": [
+      "1. 比較的",
+      "2. 絶対に",
+      "3. 確実に",
+      "4. 全然"
+    ],
+    "answer": 1,
+    "explanation": "「比較的（ひかくてき）」意為相對而言。"
+  },
+  {
+    "id": 152,
+    "category": "前後關係",
+    "question": "株価が急速に(__)している。",
+    "options": [
+      "1. 下降",
+      "2. 上昇",
+      "3. 安定",
+      "4. 停止"
+    ],
+    "answer": 1,
+    "explanation": "「下降（かこう）する」意為下降。"
+  },
+  {
+    "id": 153,
+    "category": "前後關係",
+    "question": "彼女は(__)な色のドレスを着ていた。",
+    "options": [
+      "1. 鮮やか",
+      "2. 地味",
+      "3. 暗い",
+      "4. 濁った"
+    ],
+    "answer": 1,
+    "explanation": "「鮮やか（あざやか）」意為鮮豔精彩。"
+  },
+  {
+    "id": 154,
+    "category": "前後關係",
+    "question": "休みに実家へ(__)する。",
+    "options": [
+      "1. 帰省",
+      "2. 旅行",
+      "3. 移住",
+      "4. 出張"
+    ],
+    "answer": 1,
+    "explanation": "「帰省（きせい）する」意為返鄉回老家。"
+  },
+  {
+    "id": 155,
+    "category": "前後關係",
+    "question": "距離を(__)て短縮する。",
+    "options": [
+      "1. 縮めて",
+      "2. 伸ばして",
+      "3. 広げて",
+      "4. 増やして"
+    ],
+    "answer": 1,
+    "explanation": "「縮める（ちぢめる）」意為縮短。"
+  },
+  {
+    "id": 156,
+    "category": "前後關係",
+    "question": "人の意見を(__)することは大切だ。",
+    "options": [
+      "1. 尊重",
+      "2. 無視",
+      "3. 批判",
+      "4. 軽視"
+    ],
+    "answer": 1,
+    "explanation": "「尊重（そんちょう）する」意為尊重。"
+  },
+  {
+    "id": 157,
+    "category": "前後關係",
+    "question": "会場から温かい(__)が送られた。",
+    "options": [
+      "1. 声援",
+      "2. 罵声",
+      "3. 批判",
+      "4. 雑音"
+    ],
+    "answer": 1,
+    "explanation": "「声援（せいえん）」意為加油打氣聲援。"
+  },
+  {
+    "id": 158,
+    "category": "前後關係",
+    "question": "建物が古くなって少し(__)いる。",
+    "options": [
+      "1. 傾いて",
+      "2. 倒れて",
+      "3. 壊れて",
+      "4. 固まって"
+    ],
+    "answer": 1,
+    "explanation": "「傾く（かたむく）」意為傾斜。"
+  },
+  {
+    "id": 159,
+    "category": "前後關係",
+    "question": "彼女の部屋は本で(__)詰まっている。",
+    "options": [
+      "1. ぎっしり",
+      "2. すっきり",
+      "3. さっぱり",
+      "4. ぼんやり"
+    ],
+    "answer": 1,
+    "explanation": "「ぎっしり」意為擠得滿滿的。"
+  },
+  {
+    "id": 160,
+    "category": "前後關係",
+    "question": "技術の進歩が(__)しい。",
+    "options": [
+      "1. 著知",
+      "2. 著しい",
+      "3. 珍しい",
+      "4. 素晴らしい"
+    ],
+    "answer": 2,
+    "explanation": "「著しい（いちじるしい）」意為顯著。"
+  },
+  {
+    "id": 161,
+    "category": "近義替換",
+    "question": "あの自転車は弟に【ゆずりました】。",
+    "options": [
+      "1. 貸しました",
+      "2. もらいました",
+      "3. あげました",
+      "4. 借りました"
+    ],
+    "answer": 3,
+    "explanation": "「譲る（ゆずる）」在此處近義於「あげる（讓給/給予）」。"
+  },
+  {
+    "id": 162,
+    "category": "近義替換",
+    "question": "技術の【テクニック】を磨く。",
+    "options": [
+      "1. スピード",
+      "2. ぎじゅつ",
+      "3. 知識",
+      "4. 經驗"
+    ],
+    "answer": 2,
+    "explanation": "「テクニック」即技術（ぎじゅつ）。"
+  },
+  {
+    "id": 163,
+    "category": "近義替換",
+    "question": "怪しい人には【用心】しなさい。",
+    "options": [
+      "1. 気をつけなさい",
+      "2. 親しくしなさい",
+      "3. 相談しなさい",
+      "4. 謝りなさい"
+    ],
+    "answer": 1,
+    "explanation": "「用心する」意為「気をつける（小心謹慎）」。"
+  },
+  {
+    "id": 164,
+    "category": "近義替換",
+    "question": "彼の話は【くどくて】嫌になる。",
+    "options": [
+      "1. しつこくて",
+      "2. 短くて",
+      "3. 面白くて",
+      "4. わかりやすくて"
+    ],
+    "answer": 1,
+    "explanation": "「くどい」近義於「しつこい（囉嗦、嘮叨）」。"
+  },
+  {
+    "id": 165,
+    "category": "近義替換",
+    "question": "下を【うつむいて】歩いている。",
+    "options": [
+      "1. 下を向いて",
+      "2. 上を向いて",
+      "3. 走って",
+      "4. 振り返って"
+    ],
+    "answer": 1,
+    "explanation": "「うつむく」即為「下を向く（低頭）」。"
+  },
+  {
+    "id": 166,
+    "category": "近義替換",
+    "question": "体力が【おとろえた】と感じる。",
+    "options": [
+      "1. 弱くなった",
+      "2. 強くくなった",
+      "3. 回復した",
+      "4. 変わらない"
+    ],
+    "answer": 1,
+    "explanation": "「衰える」意為「弱くなる（變弱、衰退）」。"
+  },
+  {
+    "id": 167,
+    "category": "近義替換",
+    "question": "気分が【落ち込んだ】。",
+    "options": [
+      "1. 凹んだ・ショックを受けた",
+      "2. 興奮した",
+      "3. 満足した",
+      "4. 安心した"
+    ],
+    "answer": 1,
+    "explanation": "「落ち込む」意為心情低落沮喪。"
+  },
+  {
+    "id": 168,
+    "category": "近義替換",
+    "question": "彼は【精いっぱい】努力した。",
+    "options": [
+      "1. 限界まで・力のかぎり",
+      "2. 適当に",
+      "3. 少しだけ",
+      "4. 無駄に"
+    ],
+    "answer": 1,
+    "explanation": "「精いっぱい」意為「力のかぎり（盡全力）」。"
+  },
+  {
+    "id": 169,
+    "category": "近義替換",
+    "question": "彼は【即座に】返答した。",
+    "options": [
+      "1. すぐに",
+      "2. ゆっくり",
+      "3. 後で",
+      "4. 慎重に"
+    ],
+    "answer": 1,
+    "explanation": "「即座に」意為「すぐに（立刻、馬上）」。"
+  },
+  {
+    "id": 170,
+    "category": "近義替換",
+    "question": "部屋が散らかっていて【だらしない】。",
+    "options": [
+      "1. だらしなく・きちんとしていない",
+      "2. 清潔で",
+      "3. 整っていて",
+      "4. 豪華で"
+    ],
+    "answer": 1,
+    "explanation": "「だらしない」意為「きちんとしていない（散漫不整潔）」。"
+  },
+  {
+    "id": 171,
+    "category": "近義替換",
+    "question": "彼女はいつも【陽気】だ。",
+    "options": [
+      "1. 明るくて楽しそう",
+      "2. 暗くて靜か",
+      "3. 怒りっぽい",
+      "4. 真面目"
+    ],
+    "answer": 1,
+    "explanation": "「陽気」意為「性格明るい（開朗活潑）」。"
+  },
+  {
+    "id": 172,
+    "category": "近義替換",
+    "question": "大切なチャンスを【見逃す】。",
+    "options": [
+      "1. チャンスを逃す",
+      "2. つかむ",
+      "3. 探す",
+      "4. つくる"
+    ],
+    "answer": 1,
+    "explanation": "「見逃す」意為錯過、放過。"
+  },
+  {
+    "id": 173,
+    "category": "近義替換",
+    "question": "雨が降ってきたので【引き返す】。",
+    "options": [
+      "1. 戻る",
+      "2. 進む",
+      "3. 止まる",
+      "4. 急ぐ"
+    ],
+    "answer": 1,
+    "explanation": "「引き返す」意為「戻る（折返、返回）」。"
+  },
+  {
+    "id": 174,
+    "category": "近義替換",
+    "question": "状況は【一層】悪化した。",
+    "options": [
+      "1. さらに・もっと",
+      "2. 少し",
+      "3. 全然",
+      "4. 急に"
+    ],
+    "answer": 1,
+    "explanation": "「一層（いっそう）」意為「さらに/もっと（更加）」。"
+  },
+  {
+    "id": 175,
+    "category": "近義替換",
+    "question": "あの人は【利口】な子供だ。",
+    "options": [
+      "1. 頭が良い",
+      "2. 体が強い",
+      "3. 足が速い",
+      "4. おとなしい"
+    ],
+    "answer": 1,
+    "explanation": "「利口（りこう）」意為「頭が良い（聰明）」。"
+  },
+  {
+    "id": 176,
+    "category": "近義替換",
+    "question": "【まれ】に見る大事件だ。",
+    "options": [
+      "1. めったにない",
+      "2. よくある",
+      "3. 普通の",
+      "4. 予想通りの"
+    ],
+    "answer": 1,
+    "explanation": "「まれ」意為「めったにない（罕見、稀少）」。"
+  },
+  {
+    "id": 177,
+    "category": "近義替換",
+    "question": "一日中スマホを【いじって】いる。",
+    "options": [
+      "1. 触ったり操作したりして",
+      "2. 眺めて",
+      "3. 磨いて",
+      "4. 探して"
+    ],
+    "answer": 1,
+    "explanation": "「いじる」意為擺弄、觸碰操作。"
+  },
+  {
+    "id": 178,
+    "category": "近義替換",
+    "question": "本心を友達に【打ち明ける】。",
+    "options": [
+      "1. 告白する・本音を言う",
+      "2. 隠す",
+      "3. 忘れる",
+      "4. 否定する"
+    ],
+    "answer": 1,
+    "explanation": "「打ち明ける」意為坦白、傾訴。"
+  },
+  {
+    "id": 179,
+    "category": "近義替換",
+    "question": "変化が【著しい】。",
+    "options": [
+      "1. 非常に目立っている",
+      "2. 緩やかだ",
+      "3. 全く見られない",
+      "4. 複雑だ"
+    ],
+    "answer": 1,
+    "explanation": "「著しい（いちじるしい）」意為顯著、顯而易見。"
+  },
+  {
+    "id": 180,
+    "category": "近義替換",
+    "question": "彼は【真剣】に考えている。",
+    "options": [
+      "1. 真面目に",
+      "2. 冗談で",
+      "3. 適当に",
+      "4. 簡単に"
+    ],
+    "answer": 1,
+    "explanation": "「真剣（しんけん）」意為認真嚴肅。"
+  },
+  {
+    "id": 181,
+    "category": "近義替換",
+    "question": "会場に人が【ぎっしり】詰まっている。",
+    "options": [
+      "1. 隙間なくたくさん",
+      "2. 少しだけ",
+      "3. まばらに",
+      "4. 交互に"
+    ],
+    "answer": 1,
+    "explanation": "「ぎっしり」意為塞得滿滿的。"
+  },
+  {
+    "id": 182,
+    "category": "近義替換",
+    "question": "彼の態度は【いいかげん】だ。",
+    "options": [
+      "1. 中途半端で無責任",
+      "2. 誠実で真面目",
+      "3. 厳格で厳しい",
+      "4. 迅速で確実"
+    ],
+    "answer": 1,
+    "explanation": "「いいかげん」意為馬虎、不負責任。"
+  },
+  {
+    "id": 183,
+    "category": "近義替換",
+    "question": "【終日】雨が降り続いた。",
+    "options": [
+      "1. 一日中",
+      "2. 朝だけ",
+      "3. 夜だけ",
+      "4. 短時間"
+    ],
+    "answer": 1,
+    "explanation": "「終日（しゅうじつ）」意為「一日中（整天）」。"
+  },
+  {
+    "id": 184,
+    "category": "近義替換",
+    "question": "この製品には【欠陥】がある。",
+    "options": [
+      "1. 欠点や欠陥部分",
+      "2. 長所",
+      "3. 特徴",
+      "4. 魅力"
+    ],
+    "answer": 1,
+    "explanation": "「欠陥（けっかん）」意為瑕疵、缺陷。"
+  },
+  {
+    "id": 185,
+    "category": "近義替換",
+    "question": "彼は政治家を【引退】した。",
+    "options": [
+      "1. 辞めた",
+      "2. 始めた",
+      "3. 崇拜した",
+      "4. 批判した"
+    ],
+    "answer": 1,
+    "explanation": "「引退する」即辭去職務/退休。"
+  },
+  {
+    "id": 186,
+    "category": "近義替換",
+    "question": "設備を【拡充】する。",
+    "options": [
+      "1. 増やして充実させる",
+      "2. 縮小する",
+      "3. 廃棄する",
+      "4. 移動する"
+    ],
+    "answer": 1,
+    "explanation": "「拡充（かくじゅう）」意為擴充加強。"
+  },
+  {
+    "id": 187,
+    "category": "近義替換",
+    "question": "過ちを【認める】。",
+    "options": [
+      "1. 受け入れる",
+      "2. 否定する",
+      "3. 隠す",
+      "4. 忘れる"
+    ],
+    "answer": 1,
+    "explanation": "「認める」意為承認、接受。"
+  },
+  {
+    "id": 188,
+    "category": "近義替換",
+    "question": "彼の意見に【同情】する。",
+    "options": [
+      "1. 共感する",
+      "2. 反対する",
+      "3. 怒る",
+      "4. 驚く"
+    ],
+    "answer": 1,
+    "explanation": "「同情する」意為同情、產生共鳴。"
+  },
+  {
+    "id": 189,
+    "category": "近義替換",
+    "question": "雰囲気が【物騒】だ。",
+    "options": [
+      "1. 危険でぶっそうな感じ",
+      "2. 和やか",
+      "3. 静か",
+      "4. 楽しい"
+    ],
+    "answer": 1,
+    "explanation": "「物騒」意為危險動盪。"
+  },
+  {
+    "id": 190,
+    "category": "近義替換",
+    "question": "【偶然】旧友に再会した。",
+    "options": [
+      "1. 思いがけず",
+      "2. 意図的に",
+      "3. 計画通りに",
+      "4. 約束して"
+    ],
+    "answer": 1,
+    "explanation": "「偶然」意為意外地、巧合地。"
+  },
+  {
+    "id": 191,
+    "category": "近義替換",
+    "question": "彼は【多彩】な趣味を持つ。",
+    "options": [
+      "1. 種類が多い",
+      "2. ひとつだけ",
+      "3. 地味な",
+      "4. 専門的な"
+    ],
+    "answer": 1,
+    "explanation": "「多彩」意為豐富多樣。"
+  },
+  {
+    "id": 192,
+    "category": "近義替換",
+    "question": "態度が【あやふや】だ。",
+    "options": [
+      "1. あいまいで不確か",
+      "2. 明確でハッキリ",
+      "3. 頑固で頑な",
+      "4. 丁寧"
+    ],
+    "answer": 1,
+    "explanation": "「あやふや」近義於「あいまい（模糊不明）」。"
+  },
+  {
+    "id": 193,
+    "category": "近義替換",
+    "question": "時間を【短縮】する。",
+    "options": [
+      "1. 縮める",
+      "2. 延ばす",
+      "3. 増やす",
+      "4. 忘れる"
+    ],
+    "answer": 1,
+    "explanation": "「短縮する」即為「縮める（縮短）」。"
+  },
+  {
+    "id": 194,
+    "category": "近義替換",
+    "question": "相手の損害を【補償】する。",
+    "options": [
+      "1. 払い補う",
+      "2. 請求する",
+      "3. 無視する",
+      "4. 責める"
+    ],
+    "answer": 1,
+    "explanation": "「補償する」意為補償損害。"
+  },
+  {
+    "id": 195,
+    "category": "近義替換",
+    "question": "彼は【勇ましい】姿を見せた。",
+    "options": [
+      "1. 勇敢でかっこいい",
+      "2. 弱々しい",
+      "3. 恥ずかしそうな",
+      "4. 悲しそうな"
+    ],
+    "answer": 1,
+    "explanation": "「勇ましい」意為英勇勇敢。"
+  },
+  {
+    "id": 196,
+    "category": "近義替換",
+    "question": "計画を【変更】する。",
+    "options": [
+      "1. 変える",
+      "2. 維持する",
+      "3. やめる",
+      "4. 進める"
+    ],
+    "answer": 1,
+    "explanation": "「変更する」意為改變。"
+  },
+  {
+    "id": 197,
+    "category": "近義替換",
+    "question": "【即座に】対応する。",
+    "options": [
+      "1. すぐに",
+      "2. のちほど",
+      "3. ゆっくり",
+      "4. 慎重に"
+    ],
+    "answer": 1,
+    "explanation": "「即座に」意為立刻。"
+  },
+  {
+    "id": 198,
+    "category": "近義替換",
+    "question": "規則に【違反】する。",
+    "options": [
+      "1. 反する・破る",
+      "2. 従う",
+      "3. 守る",
+      "4. 作る"
+    ],
+    "answer": 1,
+    "explanation": "「違反する」意為違背、違規。"
+  },
+  {
+    "id": 199,
+    "category": "近義替換",
+    "question": "態度が【乱暴】だ。",
+    "options": [
+      "1. 荒々しくてひどい",
+      "2. 親切で優しい",
+      "3. 丁寧で穏やか",
+      "4. 静か"
+    ],
+    "answer": 1,
+    "explanation": "「乱暴」意為粗暴。"
+  },
+  {
+    "id": 200,
+    "category": "近義替換",
+    "question": "荷物が【ぎっしり】入っている。",
+    "options": [
+      "1. 隙間なく詰まっている",
+      "2. 空っぽだ",
+      "3. 少し入っている",
+      "4. 壊れている"
+    ],
+    "answer": 1,
+    "explanation": "「ぎっしり」意為塞滿。"
+  },
+  {
+    "id": 201,
+    "category": "用法",
+    "question": "さっさと",
+    "options": [
+      "1. いつまでもテレビを見ていないで、さっさと宿題をしなさい。",
+      "2. 雷が出したと思ったら、さっさと雨が降り出した。",
+      "3. さっさと着くので、もう少しそこで待っていてください。",
+      "4. 買ってまだ一週間なのに、さっさと壊れた。"
+    ],
+    "answer": 1,
+    "explanation": "「さっさと」意為「趕快、迅速地」，常用於催促命令（如：趕快去做功課）。"
+  },
+  {
+    "id": 202,
+    "category": "用法",
+    "question": "めくる",
+    "options": [
+      "1. 本のページをめくって、次の章を読む。",
+      "2. 服の汚れをめくる。",
+      "3. 時間をめくって待ち合わせに行く。",
+      "4. ドアをめくって部屋に入る。"
+    ],
+    "answer": 1,
+    "explanation": "「めくる」意為翻閱（書頁、日曆等）。"
+  },
+  {
+    "id": 203,
+    "category": "用法",
+    "question": "しみる",
+    "options": [
+      "1. 涙が傷口にしみて痛い。",
+      "2. 電車に人がしみて満員だ。",
+      "3. 荷物が大きくて鞄にしみない。",
+      "4. 聲を大きくして部屋にしみさせる。"
+    ],
+    "answer": 1,
+    "explanation": "「しみる」意為滲透、刺痛（如液體刺激傷口）。"
+  },
+  {
+    "id": 204,
+    "category": "用法",
+    "question": "物騒",
+    "options": [
+      "1. 夜一人で歩くのは物騒だから気をつけなさい。",
+      "2. 彼の話は明るくて物騒だ。",
+      "3. この部屋は日当たりがよくて物騒だ。",
+      "4. 試験の成績が良くて物騒だ。"
+    ],
+    "answer": 1,
+    "explanation": "「物騒（ぶっそう）」形容不安全、動盪危險的情境。"
+  },
+  {
+    "id": 205,
+    "category": "用法",
+    "question": "著しい",
+    "options": [
+      "1. 最近の技術革新には著しい進歩が見られる。",
+      "2. 今日の天気は著しく晴れている。",
+      "3. 彼は著しい速さでご飯を食べ終わった。",
+      "4. 著しい服を着てパーティーに参加する。"
+    ],
+    "answer": 1,
+    "explanation": "「著しい（いちじるしい）」形容變化、進步非常顯著。"
+  },
+  {
+    "id": 206,
+    "category": "用法",
+    "question": "あやふや",
+    "options": [
+      "1. 彼の態度はあやふやで、本心が分からない。",
+      "2. この道はあやふやで走りやすい。",
+      "3. あやふやな味の美味しい料理。",
+      "4. あやふやな天気でとても暖かい。"
+    ],
+    "answer": 1,
+    "explanation": "「あやふや」形容態度或記憶模稜兩可、不明確。"
+  },
+  {
+    "id": 207,
+    "category": "用法",
+    "question": "手際",
+    "options": [
+      "1. 彼女は手際よく料理を作った。",
+      "2. 手際よく文章を読み上げた。",
+      "3. 足の手際が良くてサッカーがうまい。",
+      "4. 手際な天気で気持ちがいい。"
+    ],
+    "answer": 1,
+    "explanation": "「手際（てぎわ）」形容處理事情的手法幹練流利。"
+  },
+  {
+    "id": 208,
+    "category": "用法",
+    "question": "台無し",
+    "options": [
+      "1. せっかくの計画が雨で台無しになった。",
+      "2. 頑張ったおかげで合格が台無しになった。",
+      "3. 台無しな笑顔で挨拶する。",
+      "4. 部屋を掃除して台無しに綺麗にした。"
+    ],
+    "answer": 1,
+    "explanation": "「台無し（だいなし）」形容前功盡棄、毀於旦夕。"
+  },
+  {
+    "id": 209,
+    "category": "用法",
+    "question": "妥協",
+    "options": [
+      "1. 互いに譲り合って妥協案を見つけた。",
+      "2. 妥協して自分の思い通りにさせた。",
+      "3. 妥協な運動で健康になる。",
+      "4. 妥協して美味しいご飯を食べる。"
+    ],
+    "answer": 1,
+    "explanation": "「妥協（だきょう）」意為各讓一步達成妥協。"
+  },
+  {
+    "id": 210,
+    "category": "用法",
+    "question": "合図",
+    "options": [
+      "1. 手を振るのを合図にスタートした。",
+      "2. 合図な服を着て出かける。",
+      "3. 合図に答えて勉強を始める。",
+      "4. 天気が良くなる合図だ。"
+    ],
+    "answer": 1,
+    "explanation": "「合図（あいず）」意為暗號、信號。"
+  },
+  {
+    "id": 211,
+    "category": "用法",
+    "question": "心強い",
+    "options": [
+      "1. ベテランの先輩が一緒で心強い。",
+      "2. 一人で暗い道を歩くのは心強い。",
+      "3. 風邪をひいて体が心強い。",
+      "4. 難解な問題で心が強い。"
+    ],
+    "answer": 1,
+    "explanation": "「心強い（こころづよい）」形容有人相助感到心中踏實有依靠。"
+  },
+  {
+    "id": 212,
+    "category": "用法",
+    "question": "思いがけない",
+    "options": [
+      "1. 旅先で思いがけない再会を果たした。",
+      "2. 思いがけないように注意して運転する。",
+      "3. 毎日思いがけない時間起きて働く。",
+      "4. 彼は思いがけない真面目な人だ。"
+    ],
+    "answer": 1,
+    "explanation": "「思いがけない」形容意想不到的。"
+  },
+  {
+    "id": 213,
+    "category": "用法",
+    "question": "ざっと",
+    "options": [
+      "1. 資料にざっと目を通しておいてください。",
+      "2. ざっと雨が強く降り始めた。",
+      "3. 部屋をざっと掃除して綺麗さっぱりした。",
+      "4. ざっと走って電車に間に合った。"
+    ],
+    "answer": 1,
+    "explanation": "「ざっと」意為粗略地、瀏覽大概。"
+  },
+  {
+    "id": 214,
+    "category": "用法",
+    "question": "うっすら",
+    "options": [
+      "1. 遠くに山がうっすらと見えた。",
+      "2. お腹がうっすら空いてきた。",
+      "3. うっすらと大きな声で叫ぶ。",
+      "4. 勉強の成果がうっすら出た。"
+    ],
+    "answer": 1,
+    "explanation": "「うっすら」形容隱約、微微地（如隱約看見/雪微微覆蓋）。"
+  },
+  {
+    "id": 215,
+    "category": "用法",
+    "question": "じっくり",
+    "options": [
+      "1. 将来の進路についてじっくり考える。",
+      "2. じっくり走って1位になった。",
+      "3. じっくり驚いて声をあげた。",
+      "4. 電車がじっくり到着した。"
+    ],
+    "answer": 1,
+    "explanation": "「じっくり」形容仔細深入地、沉著地思考或處事。"
+  },
+  {
+    "id": 216,
+    "category": "用法",
+    "question": "うんざり",
+    "options": [
+      "1. 毎日同じ小言を聞かされてうんざりだ。",
+      "2. 美味しい料理を食べすぎてうんざり喜ぶ。",
+      "3. プレゼントをもらいうんざり感謝した。",
+      "4. ぐっすり眠れてうんざり起きた。"
+    ],
+    "answer": 1,
+    "explanation": "「うんざり」形容厭煩、膩了。"
+  },
+  {
+    "id": 217,
+    "category": "用法",
+    "question": "あっさり",
+    "options": [
+      "1. 彼は自分のミスをあっさり認めた。",
+      "2. あっさりした重い荷物を運ぶ。",
+      "3. 試合に勝ってあっさり喜んだ。",
+      "4. 雨があっさり降り続いている。"
+    ],
+    "answer": 1,
+    "explanation": "「あっさり」形容性格不拖泥帶水、爽快接受或味道清淡。"
+  },
+  {
+    "id": 218,
+    "category": "用法",
+    "question": "すんなり",
+    "options": [
+      "1. 交渉はすんなり妥結した。",
+      "2. すんなりと風が強く吹く。",
+      "3. すんなりとお腹が痛くなった。",
+      "4. すんなり大声で怒鳴る。"
+    ],
+    "answer": 1,
+    "explanation": "「すんなり」形容順利無阻礙地進行。"
+  },
+  {
+    "id": 219,
+    "category": "用法",
+    "question": "くっきり",
+    "options": [
+      "1. 富士山の姿がくっきりと見えた。",
+      "2. くっきりと聞こえない小さな声。",
+      "3. くっきりと味が薄いスープ。",
+      "4. くっきりと眠りについた。"
+    ],
+    "answer": 1,
+    "explanation": "「くっきり」形容輪廓清晰分明。"
+  },
+  {
+    "id": 220,
+    "category": "用法",
+    "question": "きっぱり",
+    "options": [
+      "1. 悪誘いにはきっぱり断るべきだ。",
+      "2. きっぱりと優しい笑顔を見せる。",
+      "3. きっぱりとお腹がいっぱいになった。",
+      "4. きっぱりと雨がやんだ。"
+    ],
+    "answer": 1,
+    "explanation": "「きっぱり」形容態度果斷、斷然拒絕。"
+  },
+  {
+    "id": 221,
+    "category": "用法",
+    "question": "ぞんざい",
+    "options": [
+      "1. 客に対してぞんざいな言葉遣いをして叱られた。",
+      "2. ぞんざいな態度で親切にする。",
+      "3. ぞんざいな服を着て綺麗に見える。",
+      "4. ぞんざいに勉強して満点を取った。"
+    ],
+    "answer": 1,
+    "explanation": "「ぞんざい」形容態度草率、粗魯無禮。"
+  },
+  {
+    "id": 222,
+    "category": "用法",
+    "question": "だぶだぶ",
+    "options": [
+      "1. 大きすぎてズボンがだぶだぶだ。",
+      "2. お腹がだぶだぶ空いている。",
+      "3. だぶだぶと水が流れる。",
+      "4. だぶだぶと元気に走る。"
+    ],
+    "answer": 1,
+    "explanation": "「だぶだぶ」形容衣服過大肥大鬆垮。"
+  },
+  {
+    "id": 223,
+    "category": "用法",
+    "question": "まちまち",
+    "options": [
+      "1. 参加者の意見はまちまちでまとまらない。",
+      "2. まちまちな道を進んで到着した。",
+      "3. みんなまちまちに揃って行動する。",
+      "4. まちまちな天気が続いている。"
+    ],
+    "answer": 1,
+    "explanation": "「まちまち」形容各式各樣、分歧不一。"
+  },
+  {
+    "id": 224,
+    "category": "用法",
+    "question": "ろくに",
+    "options": [
+      "1. 忙しくてろくに睡眠もとれていない。",
+      "2. ろくに勉強して合格した。",
+      "3. ろくに美味しいご飯を味わった。",
+      "4. ろくに走って間に合った。"
+    ],
+    "answer": 1,
+    "explanation": "「ろくに（～ない）」搭配否定，意為「沒有好好地/未能充分」。"
+  },
+  {
+    "id": 225,
+    "category": "用法",
+    "question": "あらかじめ",
+    "options": [
+      "1. 出席の有無をあらかじめ連絡してください。",
+      "2. 事故があらかじめ発生した。",
+      "3. あらかじめ後悔することになった。",
+      "4. あらかじめ遅れて到着した。"
+    ],
+    "answer": 1,
+    "explanation": "「あらかじめ」意為預先、事先。"
+  },
+  {
+    "id": 226,
+    "category": "用法",
+    "question": "いちいち",
+    "options": [
+      "1. 細かいことまでいちいち文句を言うな。",
+      "2. いちいち全員で一緒に帰る。",
+      "3. いちいち大きな声で挨拶する。",
+      "4. いちいちまとめて片付ける。"
+    ],
+    "answer": 1,
+    "explanation": "「いちいち」形容每件事都逐一（常帶不耐煩意涵）。"
+  },
+  {
+    "id": 227,
+    "category": "用法",
+    "question": "着々と",
+    "options": [
+      "1. 新工場の建設が着々と進んでいる。",
+      "2. 着々と突然雨が降ってきた。",
+      "3. 着々と急いで走り出した。",
+      "4. 着々とミスを犯してしまった。"
+    ],
+    "answer": 1,
+    "explanation": "「着々と（ちゃくちゃくと）」形容一步步順利穩健地推進。"
+  },
+  {
+    "id": 228,
+    "category": "用法",
+    "question": "広大",
+    "options": [
+      "1. 北海道の広大な土地をドライブする。",
+      "2. 広大な声で歌を歌う。",
+      "3. 広大な時間を使って宿題をする。",
+      "4. 広大な問題で解けない。"
+    ],
+    "answer": 1,
+    "explanation": "「広大（こうだい）」形容土地廣闊無垠。"
+  },
+  {
+    "id": 229,
+    "category": "用法",
+    "question": "重宝",
+    "options": [
+      "1. この電子レンジは小さくて重宝している。",
+      "2. 彼はとても重宝な性格だ。",
+      "3. 重宝な天気が続いている。",
+      "4. 重宝に走って間に合った。"
+    ],
+    "answer": 1,
+    "explanation": "「重宝（ちょうほう）する」形容方便實用、受重用。"
+  },
+  {
+    "id": 230,
+    "category": "用法",
+    "question": "膨大",
+    "options": [
+      "1. 膨大な量のデータを処理する。",
+      "2. 膨大な声で応援する。",
+      "3. 膨大な態度で嫌われる。",
+      "4. 膨大に晴れ渡った空。"
+    ],
+    "answer": 1,
+    "explanation": "「膨大（ぼうだい）」形容數量或金額極其龐大。"
+  },
+  {
+    "id": 231,
+    "category": "用法",
+    "question": "手頃",
+    "options": [
+      "1. 手頃な価格のマンションを探す。",
+      "2. 手頃なサイズで重くて持てない。",
+      "3. 手頃な味で辛すぎる。",
+      "4. 手頃な天気で雨が降る。"
+    ],
+    "answer": 1,
+    "explanation": "「手頃（てごろ）」形容價格適中、大小合適。"
+  },
+  {
+    "id": 232,
+    "category": "用法",
+    "question": "滑白",
+    "options": [
+      "1. 彼の滑白なトークで場が和んだ。",
+      "2. 滑白に車が走る。",
+      "3. 滑白な紙に字を書く。",
+      "4. 滑白な服を着る。"
+    ],
+    "answer": 1,
+    "explanation": "「滑稽/滑白」形容幽默風趣。"
+  },
+  {
+    "id": 233,
+    "category": "用法",
+    "question": "円滑",
+    "options": [
+      "1. 会議を円滑に進めるための進行役。",
+      "2. 円滑な表面の球体。",
+      "3. 円滑に走って転んだ。",
+      "4. 円滑な味のスープ。"
+    ],
+    "answer": 1,
+    "explanation": "「円滑（えんかつ）」形容事情進行圓滿順暢。"
+  },
+  {
+    "id": 234,
+    "category": "用法",
+    "question": "質素",
+    "options": [
+      "1. 贅沢をせず質素な生活を送る。",
+      "2. 質素なパーティーで豪華だ。",
+      "3. 質素な聲で歌う。",
+      "4. 質素に走って優勝した。"
+    ],
+    "answer": 1,
+    "explanation": "「質素（しっそ）」形容生活或打扮樸素簡樸。"
+  },
+  {
+    "id": 235,
+    "category": "用法",
+    "question": "密接",
+    "options": [
+      "1. 両国の経済は密接に結びついている。",
+      "2. 密接な味の料理。",
+      "3. 密接に大声で叫ぶ。",
+      "4. 密接な天気が続く。"
+    ],
+    "answer": 1,
+    "explanation": "「密接（みっせつ）」形容關係非常緊密。"
+  },
+  {
+    "id": 236,
+    "category": "用法",
+    "question": "精密",
+    "options": [
+      "1. 精密な機械の部品を製造する。",
+      "2. 精密な性格で大雑把だ。",
+      "3. 精密に走って疲れた。",
+      "4. 精密な天気予報で外れた。"
+    ],
+    "answer": 1,
+    "explanation": "「精密（せいみつ）」形容精密、精細。"
+  },
+  {
+    "id": 237,
+    "category": "用法",
+    "question": "濃厚",
+    "options": [
+      "1. 彼の優勝の可能性は濃厚だ。",
+      "2. 濃厚な色の薄いお茶。",
+      "3. 濃厚に走って速い。",
+      "4. 濃厚な天気が素晴らしい。"
+    ],
+    "answer": 1,
+    "explanation": "「濃厚（のうこう）」形容可能性極高，或味道濃厚。"
+  },
+  {
+    "id": 238,
+    "category": "用法",
+    "question": "過密",
+    "options": [
+      "1. 過密なスケジュールをこなす。",
+      "2. 過密な味のラーメン。",
+      "3. 過密に声を出して歌う。",
+      "4. 過密な部屋で広い。"
+    ],
+    "answer": 1,
+    "explanation": "「過密（かみつ）」形容行程或人口極度緊密過度。"
+  },
+  {
+    "id": 239,
+    "category": "用法",
+    "question": "過敏",
+    "options": [
+      "1. 騒音に対して過敏になる。",
+      "2. 過敏な速度で走る。",
+      "3. 過敏な味で甘い。",
+      "4. 過敏な天気で暖かい。"
+    ],
+    "answer": 1,
+    "explanation": "「過敏（かびん）」形容過度敏感。"
+  },
+  {
+    "id": 240,
+    "category": "用法",
+    "question": "適宜",
+    "options": [
+      "1. 状況に合わせて適宜休憩をとってください。",
+      "2. 適宜な服を着て豪華に見える。",
+      "3. 適宜に走って事故を起こす。",
+      "4. 適宜な天気が悪い。"
+    ],
+    "answer": 1,
+    "explanation": "「適宜（てきぎ）」意為酌情、適時地。"
+  }
+];
+
+    const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+
+    createApp({
+      setup() {
+        const screen = ref('setup');
+        const categories = ['全部', '漢字讀法', '漢字書寫', '詞語構成', '前後關係', '近義替換', '用法'];
+        const selectedCategory = ref('全部');
+        const selectedAmount = ref(20);
+
+        const activeQuestions = ref([]);
+        const currentIndex = ref(0);
+        const userAnswers = ref([]);
+        const isRetryMode = ref(false);
+
+        const availableAmountOptions = computed(() => {
+          const maxCount = getCategoryCount(selectedCategory.value);
+          const steps = [10, 20, 30, 50, 100];
+          const options = [];
+
+          steps.forEach(step => {
+            if (step < maxCount) {
+              options.push({ label: `${step} 題`, value: step });
+            }
+          });
+
+          options.push({ label: `全部 (${maxCount} 題)`, value: maxCount });
+          return options;
+        });
+
+        function getCategoryCount(cat) {
+          if (cat === '全部') return ALL_QUESTIONS.length;
+          return ALL_QUESTIONS.filter(q => q.category === cat).length;
+        }
+
+        function selectCategory(cat) {
+          selectedCategory.value = cat;
+          const maxCount = getCategoryCount(cat);
+          if (selectedAmount.value > maxCount) {
+            selectedAmount.value = maxCount;
+          }
+        }
+
+        function shuffle(array) {
+          const arr = [...array];
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          return arr;
+        }
+
+        function startQuiz(retry = false) {
+          isRetryMode.value = retry;
+          if (!retry) {
+            let filtered = ALL_QUESTIONS;
+            if (selectedCategory.value !== '全部') {
+              filtered = ALL_QUESTIONS.filter(q => q.category === selectedCategory.value);
+            }
+            const shuffled = shuffle(filtered);
+            const count = Math.min(selectedAmount.value, shuffled.length);
+            activeQuestions.value = shuffled.slice(0, count);
+          }
+          
+          currentIndex.value = 0;
+          userAnswers.value = new Array(activeQuestions.value.length).fill(null);
+          screen.value = 'quiz';
+        }
+
+        const currentQuestion = computed(() => activeQuestions.value[currentIndex.value] || {});
+        const isAnswered = computed(() => userAnswers.value[currentIndex.value] !== null);
+
+        function selectOption(optionIndex) {
+          if (isAnswered.value) return;
+          userAnswers.value[currentIndex.value] = optionIndex;
+        }
+
+        function getOptionClass(optionIndex) {
+          if (!isAnswered.value) {
+            return 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-slate-50 text-slate-700';
+          }
+          const correct = currentQuestion.value.answer;
+          const chosen = userAnswers.value[currentIndex.value];
+
+          if (optionIndex === correct) {
+            return 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
+          }
+          if (optionIndex === chosen && chosen !== correct) {
+            return 'border-rose-500 bg-rose-50 text-rose-900 font-bold';
+          }
+          return 'border-slate-100 bg-slate-50 text-slate-400 opacity-60';
+        }
+
+        function nextQuestion() {
+          if (currentIndex.value < activeQuestions.value.length - 1) {
+            currentIndex.value++;
+          }
+        }
+
+        function prevQuestion() {
+          if (currentIndex.value > 0) {
+            currentIndex.value--;
+          }
+        }
+
+        function finishQuiz() {
+          screen.value = 'result';
+        }
+
+        const incorrectIndices = computed(() => {
+          const list = [];
+          activeQuestions.value.forEach((q, idx) => {
+            if (userAnswers.value[idx] !== q.answer) {
+              list.push(idx);
+            }
+          });
+          return list;
+        });
+
+        const scorePercentage = computed(() => {
+          if (!activeQuestions.value.length) return 0;
+          const correctCount = activeQuestions.value.length - incorrectIndices.value.length;
+          return Math.round((correctCount / activeQuestions.value.length) * 100);
+        });
+
+        function startRetryLoop() {
+          const wrongQuestions = incorrectIndices.value.map(idx => activeQuestions.value[idx]);
+          activeQuestions.value = shuffle(wrongQuestions);
+          startQuiz(true);
+        }
+
+        function resetToSetup() {
+          screen.value = 'setup';
+        }
+
+        function handleKeyDown(e) {
+          if (screen.value !== 'quiz') return;
+
+          const key = e.key.toUpperCase();
+          const keyMap = { '1': 1, 'A': 1, '2': 2, 'B': 2, '3': 3, 'C': 3, '4': 4, 'D': 4 };
+
+          if (keyMap[key] && !isAnswered.value) {
+            selectOption(keyMap[key]);
+            return;
+          }
+
+          if (e.key === 'Enter' && isAnswered.value) {
+            if (currentIndex.value < activeQuestions.value.length - 1) {
+              nextQuestion();
+            } else {
+              finishQuiz();
+            }
+          }
+        }
+
+        onMounted(() => {
+          window.addEventListener('keydown', handleKeyDown);
+        });
+
+        onUnmounted(() => {
+          window.removeEventListener('keydown', handleKeyDown);
+        });
+
+        return {
+          screen,
+          categories,
+          selectedCategory,
+          selectedAmount,
+          availableAmountOptions,
+          getCategoryCount,
+          selectCategory,
+          startQuiz,
+          activeQuestions,
+          currentIndex,
+          currentQuestion,
+          userAnswers,
+          isAnswered,
+          selectOption,
+          getOptionClass,
+          nextQuestion,
+          prevQuestion,
+          finishQuiz,
+          incorrectIndices,
+          scorePercentage,
+          startRetryLoop,
+          resetToSetup,
+          isRetryMode
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
