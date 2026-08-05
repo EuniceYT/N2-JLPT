@@ -40,6 +40,33 @@
         測驗參數設定
       </h2>
 
+      <!-- Persistent Revision Modes (New) -->
+      <div class="mb-6 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">個人專屬複習模式 (自動儲存)</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button @click="startSpecialMode('wrong')" :disabled="savedWrongIds.length === 0"
+            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100">
+            <div>
+              <div class="font-bold text-sm">🚨 累積錯題庫</div>
+              <div class="text-xs opacity-80">尚有 {{ savedWrongIds.length }} 題待消滅</div>
+            </div>
+            <span class="text-lg">→</span>
+          </button>
+
+          <button @click="startSpecialMode('starred')" :disabled="savedStarIds.length === 0"
+            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100">
+            <div>
+              <div class="font-bold text-sm">⭐ 星號收藏庫</div>
+              <div class="text-xs opacity-80">共收藏 {{ savedStarIds.length }} 題</div>
+            </div>
+            <span class="text-lg">→</span>
+          </button>
+        </div>
+        <div v-if="savedWrongIds.length > 0" class="text-right">
+          <button @click="clearWrongQuestions" class="text-xs text-rose-500 hover:underline">🗑️ 清除所有累積錯題紀錄</button>
+        </div>
+      </div>
+
       <!-- Mode Selector -->
       <div class="mb-6">
         <label class="block text-sm font-semibold text-slate-700 mb-2">題型分類</label>
@@ -87,9 +114,17 @@
         <div class="flex items-center gap-2">
           <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-md">{{ currentQuestion.category }}</span>
           <span v-if="isRetryMode" class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-1 rounded-md">🔁 錯題複測中</span>
+          <span v-if="specialQuizTitle" class="bg-rose-100 text-rose-800 text-xs font-bold px-2 py-1 rounded-md">{{ specialQuizTitle }}</span>
         </div>
-        <div class="text-slate-400 text-sm font-medium">
-          進度 <span class="text-indigo-600 font-bold text-base">{{ currentIndex + 1 }}</span> / {{ activeQuestions.length }}
+
+        <div class="flex items-center gap-4">
+          <!-- Star Toggle Button (New) -->
+          <button @click="toggleStar(currentQuestion.id)" class="p-1.5 rounded-lg hover:bg-slate-100 transition min-w-[44px] min-h-[44px] flex items-center justify-center" title="收藏題目">
+            <span class="text-2xl">{{ isStarred(currentQuestion.id) ? '⭐' : '☆' }}</span>
+          </button>
+          <div class="text-slate-400 text-sm font-medium">
+            進度 <span class="text-indigo-600 font-bold text-base">{{ currentIndex + 1 }}</span> / {{ activeQuestions.length }}
+          </div>
         </div>
       </div>
 
@@ -111,7 +146,7 @@
           @click="selectOption(idx + 1)"
           :disabled="isAnswered"
           :class="getOptionClass(idx + 1)"
-          class="w-full text-left p-4 rounded-xl border-2 font-medium transition duration-150 flex items-center justify-between group">
+          class="w-full text-left p-4 rounded-xl border-2 font-medium transition duration-150 flex items-center justify-between group min-h-[52px]">
           <span class="text-base sm:text-lg">{{ opt }}</span>
           <span class="text-xs text-slate-400 opacity-60 group-hover:opacity-100 font-mono">[{{ ['A','B','C','D'][idx] }}]</span>
         </button>
@@ -122,7 +157,7 @@
         <div v-if="isAnswered" class="p-5 rounded-xl mb-8 border" :class="userAnswers[currentIndex] === currentQuestion.answer ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'">
           <div class="flex items-center gap-2 font-bold text-base mb-2">
             <span v-if="userAnswers[currentIndex] === currentQuestion.answer" class="text-emerald-600">✓ 正確！</span>
-            <span v-else class="text-rose-600">✗ 解答錯誤（正確答案為：{{ currentQuestion.answer }}）</span>
+            <span v-else class="text-rose-600">✗ 解答錯誤（正確答案為：{{ currentQuestion.options[currentQuestion.answer - 1] }}）</span>
           </div>
           <p class="text-sm leading-relaxed opacity-90">{{ currentQuestion.explanation }}</p>
         </div>
@@ -180,7 +215,7 @@
       <!-- Action Buttons -->
       <div class="space-y-3">
         <button v-if="incorrectIndices.length > 0" @click="startRetryLoop" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-amber-100 transition text-base flex items-center justify-center gap-2">
-          <span>🔁 針對錯題重新測驗 ({{ incorrectIndices.length }}題)</span>
+          <span>🔁 針對本次錯題重新測驗 ({{ incorrectIndices.length }}題)</span>
         </button>
 
         <button @click="resetToSetup" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow-md transition text-base">
@@ -423,7 +458,7 @@
     "question": "お茶の味が少し【濃い】。",
     "options": [
       "1. こい",
-      "2. あつい",
+      "2. あツイ",
       "3. ふかい",
       "4. おもい"
     ],
@@ -475,7 +510,7 @@
     "question": "年齢とともに体力が【衰えた】。",
     "options": [
       "1. おとろえた",
-      "2. おとろえた",
+      "2. ととのえた",
       "3. つえた",
       "4. おとろえだ"
     ],
@@ -567,7 +602,7 @@
     "options": [
       "1. けいしょう",
       "2. けいじょう",
-      "3. けいしょう",
+      "3. きょうしょう",
       "4. かるしょう"
     ],
     "answer": 1,
@@ -619,8 +654,8 @@
     "options": [
       "1. いはん",
       "2. いぱん",
-      "3. いはん",
-      "4. いはん"
+      "3. いかん",
+      "4. いんはん"
     ],
     "answer": 1,
     "explanation": "「違反」讀作「いはん」。"
@@ -646,7 +681,7 @@
       "1. ようき",
       "2. ようけ",
       "3. ひき",
-      "4. ようき"
+      "4. ようこう"
     ],
     "answer": 1,
     "explanation": "「陽気」讀作「ようき」。意為開朗。"
@@ -659,7 +694,7 @@
       "1. かくちょう",
       "2. かくじょう",
       "3. かくてい",
-      "4. かくちょう"
+      "4. かくじゅう"
     ],
     "answer": 1,
     "explanation": "「拡張」讀作「かくちょう」。"
@@ -672,7 +707,7 @@
       "1. とくしゅ",
       "2. とくしゅう",
       "3. とくじゅ",
-      "4. とくしゅ"
+      "4. とくす"
     ],
     "answer": 1,
     "explanation": "「特殊」讀作「とくしゅ」。"
@@ -698,7 +733,7 @@
       "1. じゅうまん",
       "2. じゅまん",
       "3. じゅんまん",
-      "4. じゅうまん"
+      "4. じゅうぼう"
     ],
     "answer": 1,
     "explanation": "「充満」讀作「じゅうまん」。"
@@ -802,7 +837,7 @@
       "1. 尊重",
       "2. 尊長",
       "3. 忖度",
-      "4. 尊重"
+      "4. 尊頂"
     ],
     "answer": 1,
     "explanation": "「そんちょう」寫作漢字為「尊重」。"
@@ -827,7 +862,7 @@
     "options": [
       "1. 再提出",
       "2. 最提出",
-      "3. 再提出",
+      "3. 採提出",
       "4. 再提示"
     ],
     "answer": 1,
@@ -905,7 +940,7 @@
     "options": [
       "1. 評価",
       "2. 評課",
-      "3. 評価",
+      "3. 標画",
       "4. 標価"
     ],
     "answer": 1,
@@ -982,7 +1017,7 @@
     "question": "不良品を【へんぴん】する。",
     "options": [
       "1. 返品",
-      "2. 返品",
+      "2. 返貧",
       "3. 返物品",
       "4. 返質"
     ],
@@ -1190,9 +1225,9 @@
     "question": "相手を倒して【たおす】。",
     "options": [
       "1. 倒す",
-      "2. 倒す",
-      "3. 倒す",
-      "4. 倒す"
+      "2. 勝す",
+      "3. 敗す",
+      "4. 伏す"
     ],
     "answer": 1,
     "explanation": "「たおす」寫作漢字為「倒す」。"
@@ -1203,9 +1238,9 @@
     "question": "山道は【けわしい】。",
     "options": [
       "1. 険しい",
-      "2. 険しい",
+      "2. 檢しい",
       "3. 峻しい",
-      "4. 険しい"
+      "4. 驗しい"
     ],
     "answer": 1,
     "explanation": "「けわしい」寫作漢字為「険しい」。"
@@ -2595,7 +2630,7 @@
     "options": [
       "1. 辞めた",
       "2. 始めた",
-      "3. 崇拜した",
+      "3. 崇拝した",
       "4. 批判した"
     ],
     "answer": 1,
@@ -3103,7 +3138,7 @@
       "1. 忙しくてろくに睡眠もとれていない。",
       "2. ろくに勉強して合格した。",
       "3. ろくに美味しいご飯を味わった。",
-      "4. ろくに走って間に合った。"
+      "4. ろくに走して間に合った。"
     ],
     "answer": 1,
     "explanation": "「ろくに（～ない）」搭配否定，意為「沒有好好地/未能充分」。"
@@ -3233,7 +3268,7 @@
       "1. 贅沢をせず質素な生活を送る。",
       "2. 質素なパーティーで豪華だ。",
       "3. 質素な聲で歌う。",
-      "4. 質素に走って優勝した。"
+      "4. 質素に走して優勝した。"
     ],
     "answer": 1,
     "explanation": "「質素（しっそ）」形容生活或打扮樸素簡樸。"
@@ -3258,7 +3293,7 @@
     "options": [
       "1. 精密な機械の部品を製造する。",
       "2. 精密な性格で大雑把だ。",
-      "3. 精密に走って疲れた。",
+      "3. 精密に走して疲れた。",
       "4. 精密な天気予報で外れた。"
     ],
     "answer": 1,
@@ -3271,7 +3306,7 @@
     "options": [
       "1. 彼の優勝の可能性は濃厚だ。",
       "2. 濃厚な色の薄いお茶。",
-      "3. 濃厚に走って速い。",
+      "3. 濃厚に走して速い。",
       "4. 濃厚な天気が素晴らしい。"
     ],
     "answer": 1,
@@ -3310,7 +3345,7 @@
     "options": [
       "1. 状況に合わせて適宜休憩をとってください。",
       "2. 適宜な服を着て豪華に見える。",
-      "3. 適宜に走って事故を起こす。",
+      "3. 適宜に走して事故を起こす。",
       "4. 適宜な天気が悪い。"
     ],
     "answer": 1,
@@ -3318,7 +3353,7 @@
   }
 ];
 
-    const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
+    const { createApp, ref, computed, onMounted, onUnmounted, watch } = Vue;
 
     createApp({
       setup() {
@@ -3331,6 +3366,52 @@
         const currentIndex = ref(0);
         const userAnswers = ref([]);
         const isRetryMode = ref(false);
+        const specialQuizTitle = ref('');
+
+        // LocalStorage Persistent State
+        const savedWrongIds = ref([]);
+        const savedStarIds = ref([]);
+
+        function loadFromLocalStorage() {
+          try {
+            const wrong = localStorage.getItem('jlpt_n2_wrong_ids');
+            const star = localStorage.getItem('jlpt_n2_star_ids');
+            if (wrong) savedWrongIds.value = JSON.parse(wrong);
+            if (star) savedStarIds.value = JSON.parse(star);
+          } catch(e) {
+            console.error('Failed to load storage', e);
+          }
+        }
+
+        function saveToLocalStorage() {
+          try {
+            localStorage.setItem('jlpt_n2_wrong_ids', JSON.stringify(savedWrongIds.value));
+            localStorage.setItem('jlpt_n2_star_ids', JSON.stringify(savedStarIds.value));
+          } catch(e) {
+            console.error('Failed to save storage', e);
+          }
+        }
+
+        function toggleStar(id) {
+          const idx = savedStarIds.value.indexOf(id);
+          if (idx > -1) {
+            savedStarIds.value.splice(idx, 1);
+          } else {
+            savedStarIds.value.push(id);
+          }
+          saveToLocalStorage();
+        }
+
+        function isStarred(id) {
+          return savedStarIds.value.includes(id);
+        }
+
+        function clearWrongQuestions() {
+          if (confirm('確定要清除所有累積的錯題紀錄嗎？')) {
+            savedWrongIds.value = [];
+            saveToLocalStorage();
+          }
+        }
 
         const availableAmountOptions = computed(() => {
           const maxCount = getCategoryCount(selectedCategory.value);
@@ -3369,18 +3450,59 @@
           return arr;
         }
 
+        function shuffleOptions(q) {
+          const origAnsIdx = (q.answer || 1) - 1;
+          const correctRaw = q.options[origAnsIdx] || q.options[0];
+          const correctText = correctRaw.replace(/^\d+[\.\s、]+/, '').trim();
+          
+          const cleanOpts = q.options.map(opt => opt.replace(/^\d+[\.\s、]+/, '').trim());
+          const shuffledOpts = shuffle(cleanOpts);
+          const newAnswer = shuffledOpts.indexOf(correctText) + 1;
+          const formattedOpts = shuffledOpts.map((opt, i) => `${i + 1}. ${opt}`);
+          
+          return {
+            ...q,
+            options: formattedOpts,
+            answer: newAnswer
+          };
+        }
+
+        function prepareQuizQuestions(questions) {
+          return shuffle(questions).map(q => shuffleOptions(q));
+        }
+
         function startQuiz(retry = false) {
           isRetryMode.value = retry;
           if (!retry) {
+            specialQuizTitle.value = '';
             let filtered = ALL_QUESTIONS;
             if (selectedCategory.value !== '全部') {
               filtered = ALL_QUESTIONS.filter(q => q.category === selectedCategory.value);
             }
-            const shuffled = shuffle(filtered);
-            const count = Math.min(selectedAmount.value, shuffled.length);
-            activeQuestions.value = shuffled.slice(0, count);
+            const prepared = prepareQuizQuestions(filtered);
+            const count = Math.min(selectedAmount.value, prepared.length);
+            activeQuestions.value = prepared.slice(0, count);
           }
           
+          currentIndex.value = 0;
+          userAnswers.value = new Array(activeQuestions.value.length).fill(null);
+          screen.value = 'quiz';
+        }
+
+        function startSpecialMode(mode) {
+          let list = [];
+          if (mode === 'wrong') {
+            list = ALL_QUESTIONS.filter(q => savedWrongIds.value.includes(q.id));
+            specialQuizTitle.value = '🚨 累積錯題複測';
+          } else if (mode === 'starred') {
+            list = ALL_QUESTIONS.filter(q => savedStarIds.value.includes(q.id));
+            specialQuizTitle.value = '⭐ 收藏題庫測驗';
+          }
+
+          if (list.length === 0) return;
+
+          activeQuestions.value = prepareQuizQuestions(list);
+          isRetryMode.value = false;
           currentIndex.value = 0;
           userAnswers.value = new Array(activeQuestions.value.length).fill(null);
           screen.value = 'quiz';
@@ -3392,6 +3514,23 @@
         function selectOption(optionIndex) {
           if (isAnswered.value) return;
           userAnswers.value[currentIndex.value] = optionIndex;
+
+          const q = currentQuestion.value;
+          const isCorrect = optionIndex === q.answer;
+
+          // Auto-update wrong questions list in localStorage
+          if (!isCorrect) {
+            if (!savedWrongIds.value.includes(q.id)) {
+              savedWrongIds.value.push(q.id);
+            }
+          } else {
+            // Remove from wrong list if answered correctly during review
+            const wIdx = savedWrongIds.value.indexOf(q.id);
+            if (wIdx > -1) {
+              savedWrongIds.value.splice(wIdx, 1);
+            }
+          }
+          saveToLocalStorage();
         }
 
         function getOptionClass(optionIndex) {
@@ -3444,7 +3583,7 @@
 
         function startRetryLoop() {
           const wrongQuestions = incorrectIndices.value.map(idx => activeQuestions.value[idx]);
-          activeQuestions.value = shuffle(wrongQuestions);
+          activeQuestions.value = prepareQuizQuestions(wrongQuestions);
           startQuiz(true);
         }
 
@@ -3473,6 +3612,7 @@
         }
 
         onMounted(() => {
+          loadFromLocalStorage();
           window.addEventListener('keydown', handleKeyDown);
         });
 
@@ -3503,7 +3643,14 @@
           scorePercentage,
           startRetryLoop,
           resetToSetup,
-          isRetryMode
+          isRetryMode,
+          specialQuizTitle,
+          savedWrongIds,
+          savedStarIds,
+          toggleStar,
+          isStarred,
+          startSpecialMode,
+          clearWrongQuestions
         };
       }
     }).mount('#app');
