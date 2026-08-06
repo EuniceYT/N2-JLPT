@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JLPT N2 線上刷題測驗系統</title>
+  <title>JLPT N2 線上刷題與學習分析系統</title>
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -18,6 +18,9 @@
     .fade-enter-from, .fade-leave-to {
       opacity: 0;
     }
+    .perspective-1000 {
+      perspective: 1000px;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
@@ -29,92 +32,133 @@
       <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full text-sm font-semibold mb-2">
         <span>🇯🇵 JLPT N2 核心題庫</span>
       </div>
-      <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl">N2 線上刷題測驗網頁</h1>
-      <p class="text-slate-500 text-sm mt-2">涵蓋漢字讀法、漢字書寫、詞語構成、前後關係、近義替換、用法 240 題全考點刷題</p>
+      <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl">N2 線上刷題與學習分析網頁</h1>
+      <p class="text-slate-500 text-sm mt-2">240 題全考點刷題 • 100 核心詞彙情境卡 • 即時弱項診斷</p>
     </header>
 
     <!-- 1. SETUP / HOME SCREEN -->
-    <main v-if="screen === 'setup'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-2xl mx-auto w-full">
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
-          <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-          測驗參數設定
+    <main v-if="screen === 'setup'" class="space-y-6 max-w-2xl mx-auto w-full">
+      
+      <!-- Top Action Bar -->
+      <div class="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <span>⚙️</span> 測驗模式選單
         </h2>
         <button @click="screen = 'search'" class="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 rounded-lg text-xs font-bold transition flex items-center gap-1">
           🔍 檢索總題庫
         </button>
       </div>
 
-      <!-- Persistent Revision Modes -->
-      <div class="mb-6 p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-        <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">個人專屬複習模式 (自動儲存)</label>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button @click="startSpecialMode('wrong')" :disabled="savedWrongIds.length === 0"
-            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100">
-            <div>
-              <div class="font-bold text-sm">🚨 累積錯題庫</div>
-              <div class="text-xs opacity-80">尚有 {{ savedWrongIds.length }} 題待消滅</div>
-            </div>
-            <span class="text-lg">→</span>
-          </button>
-
-          <button @click="startSpecialMode('starred')" :disabled="savedStarIds.length === 0"
-            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100">
-            <div>
-              <div class="font-bold text-sm">⭐ 星號收藏庫</div>
-              <div class="text-xs opacity-80">共收藏 {{ savedStarIds.length }} 題</div>
-            </div>
-            <span class="text-lg">→</span>
-          </button>
+      <!-- 新功能一：全站與 6 大分類學習進度即時回饋 -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 border border-slate-100 space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+            📊 個人學習進度即時診斷
+          </h3>
+          <span class="text-xs text-slate-400">總全站勝率：<strong class="text-indigo-600 font-black text-sm">{{ overallStats.percentage }}%</strong> ({{ overallStats.correct }}/240題)</span>
         </div>
-        <div v-if="savedWrongIds.length > 0" class="text-right">
-          <button @click="clearWrongQuestions" class="text-xs text-rose-500 hover:underline">🗑️ 清除所有累積錯題紀錄</button>
-        </div>
-      </div>
 
-      <!-- Mode Selector -->
-      <div class="mb-6">
-        <label class="block text-sm font-semibold text-slate-700 mb-2">題型分類</label>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <button v-for="cat in categories" :key="cat"
-            @click="selectCategory(cat)"
-            :class="selectedCategory === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
-            class="py-3 px-3 rounded-xl border text-sm font-medium transition text-center flex flex-col items-center justify-center gap-1">
-            <span>{{ cat }}</span>
-            <span class="text-xs opacity-75">({{ getCategoryCount(cat) }}題)</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Smart Amount Selector -->
-      <div class="mb-8">
-        <label class="block text-sm font-semibold text-slate-700 mb-2">本次測驗題數 (Smart Amount Selector)</label>
-        <select v-model="selectedAmount" class="w-full p-3 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-slate-800">
-          <option v-for="opt in availableAmountOptions" :key="opt.value" :value="opt.value">
-            {{ opt.label }}
-          </option>
-        </select>
-        <p class="text-xs text-slate-400 mt-2">下拉選單根據分類剩餘題數自動調整階梯選項，並永遠以「全部」作為上限與選項。</p>
-      </div>
-
-      <!-- Shortcut Key Tips -->
-      <div class="mb-8 bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 flex items-start gap-3">
-        <span class="text-lg">💡</span>
         <div>
-          <p class="font-bold mb-1">鍵盤快捷支援：</p>
-          <p>答題可直接按 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">1</kbd> ~ <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">4</kbd> 或 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">A</kbd> ~ <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">D</kbd> 選答。回答後按 <kbd class="px-1.5 py-0.5 bg-white border rounded shadow-sm font-mono">Enter</kbd> 可快速跳下一題。</p>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">6 大分類掌握度 (由弱到強排序)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div v-for="cat in sortedCategoryStats" :key="cat.name" class="p-3 rounded-xl border flex justify-between items-center text-xs" :class="getLightStyle(cat.percentage).bg">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" :class="getLightStyle(cat.percentage).dot"></span>
+                <span class="font-bold text-slate-700">{{ cat.name }}</span>
+              </div>
+              <div class="font-mono font-bold" :class="getLightStyle(cat.percentage).text">
+                {{ cat.correct }}/{{ cat.total }} 題 ({{ cat.percentage }}%)
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <button @click="startQuiz(false)" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-200 transition text-lg flex items-center justify-center gap-2">
-        <span>開始測驗</span>
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-      </button>
+      <!-- 新功能二：100 個 N2 核心詞彙掌握度排行榜 (情境單字卡入口) -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 border border-slate-100 space-y-4">
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
+            🎴 100 核心詞彙地圖 (弱項優先)
+          </h3>
+          <span class="text-xs text-slate-400">點擊單字可開啟「情境單字卡」</span>
+        </div>
+
+        <div class="max-h-52 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button v-for="word in sortedVocabList" :key="word.word" @click="openFlashcard(word)"
+            class="p-2.5 rounded-xl border text-left flex justify-between items-center transition hover:shadow-sm" :class="getLightStyle(word.percentage).bg">
+            <div class="truncate mr-1">
+              <div class="font-bold text-xs text-slate-800 truncate">{{ word.word }}</div>
+              <div class="text-[10px] text-slate-400 truncate">{{ word.meaning }}</div>
+            </div>
+            <span class="text-[11px] font-mono font-black" :class="getLightStyle(word.percentage).text">{{ word.percentage }}%</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 複習與測驗控制區 -->
+      <div class="bg-white rounded-2xl shadow-xl p-6 border border-slate-100 space-y-6">
+        <!-- 專屬複習入口 -->
+        <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider">個人專屬複習模式 (自動儲存)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button @click="startSpecialMode('wrong')" :disabled="savedWrongIds.length === 0"
+              class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100">
+              <div>
+                <div class="font-bold text-sm">🚨 累積錯題庫</div>
+                <div class="text-xs opacity-80">尚有 {{ savedWrongIds.length }} 題待消滅</div>
+              </div>
+              <span class="text-lg">→</span>
+            </button>
+
+            <button @click="startSpecialMode('starred')" :disabled="savedStarIds.length === 0"
+              class="p-3.5 rounded-xl border text-left transition flex items-center justify-between disabled:opacity-40 disabled:cursor-not-allowed bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100">
+              <div>
+                <div class="font-bold text-sm">⭐ 星號收藏庫</div>
+                <div class="text-xs opacity-80">共收藏 {{ savedStarIds.length }} 題</div>
+              </div>
+              <span class="text-lg">→</span>
+            </button>
+          </div>
+          <div v-if="savedWrongIds.length > 0" class="text-right">
+            <button @click="clearWrongQuestions" class="text-xs text-rose-500 hover:underline">🗑️ 清除所有累積錯題紀錄</button>
+          </div>
+        </div>
+
+        <!-- 題型與題數選擇 -->
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">題型分類</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <button v-for="cat in categories" :key="cat"
+                @click="selectCategory(cat)"
+                :class="selectedCategory === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                class="py-2.5 px-3 rounded-xl border text-xs font-medium transition text-center flex flex-col items-center justify-center gap-0.5">
+                <span>{{ cat }}</span>
+                <span class="text-[10px] opacity-75">({{ getCategoryCount(cat) }}題)</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">本次測驗題數</label>
+            <select v-model="selectedAmount" class="w-full p-3 rounded-xl border border-slate-300 bg-white font-medium text-slate-800 text-sm">
+              <option v-for="opt in availableAmountOptions" :key="opt.value" :value="opt.value">
+                {{ opt.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <button @click="startQuiz(false)" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-200 transition text-lg flex items-center justify-center gap-2">
+          <span>開始正式測驗</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </button>
+      </div>
     </main>
 
-    <!-- 2. QUIZ SCREEN -->
+    <!-- 2. QUIZ SCREEN (改善項目：測驗中隱藏解析與標記功能) -->
     <main v-else-if="screen === 'quiz'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-3xl mx-auto w-full relative">
-      <!-- Progress & Header -->
+      <!-- Top Header -->
       <div class="flex items-center justify-between mb-6 border-b pb-4 border-slate-100">
         <div class="flex items-center gap-2">
           <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-2.5 py-1 rounded-md">{{ currentQuestion.category }}</span>
@@ -122,25 +166,41 @@
           <span v-if="specialQuizTitle" class="bg-rose-100 text-rose-800 text-xs font-bold px-2 py-1 rounded-md">{{ specialQuizTitle }}</span>
         </div>
 
-        <div class="flex items-center gap-3">
-          <!-- TTS Question Speak Button (New) -->
-          <button @click="speakQuestion(currentQuestion, isAnswered)" class="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-600 transition min-w-[44px] min-h-[44px] flex items-center justify-center" title="朗讀題目 (防洩題模式)">
-            <span class="text-xl">🔊</span>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Flag Button (Mark for review) -->
+          <button @click="toggleFlag(currentQuestion.id)" class="p-1.5 rounded-lg hover:bg-amber-50 transition text-amber-600 min-w-[40px] min-h-[40px] flex items-center justify-center" title="標記此題檢視">
+            <span class="text-lg">{{ isFlagged(currentQuestion.id) ? '🚩' : '🏳️' }}</span>
+          </button>
+          
+          <!-- TTS Question Speak Button -->
+          <button @click="speakQuestion(currentQuestion, false)" class="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-600 transition min-w-[40px] min-h-[40px] flex items-center justify-center" title="朗讀題目 (防洩題模式)">
+            <span class="text-lg">🔊</span>
           </button>
 
-          <!-- Star Toggle Button -->
-          <button @click="toggleStar(currentQuestion.id)" class="p-1.5 rounded-lg hover:bg-slate-100 transition min-w-[44px] min-h-[44px] flex items-center justify-center" title="收藏題目">
-            <span class="text-2xl">{{ isStarred(currentQuestion.id) ? '⭐' : '☆' }}</span>
+          <!-- Star Button -->
+          <button @click="toggleStar(currentQuestion.id)" class="p-1.5 rounded-lg hover:bg-slate-100 transition min-w-[40px] min-h-[40px] flex items-center justify-center" title="收藏題目">
+            <span class="text-xl">{{ isStarred(currentQuestion.id) ? '⭐' : '☆' }}</span>
           </button>
-          <div class="text-slate-400 text-sm font-medium">
-            進度 <span class="text-indigo-600 font-bold text-base">{{ currentIndex + 1 }}</span> / {{ activeQuestions.length }}
-          </div>
         </div>
       </div>
 
-      <!-- Progress Bar -->
-      <div class="w-full bg-slate-100 rounded-full h-2 mb-8 overflow-hidden">
-        <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300" :style="{ width: ((currentIndex + 1) / activeQuestions.length * 100) + '%' }"></div>
+      <!-- Question Navigation Grid / Progress Bar -->
+      <div class="mb-6 space-y-2">
+        <div class="flex justify-between text-xs text-slate-400 font-medium">
+          <span>題目劃卡檢視 (紅色:已答 / 🚩:已標記)</span>
+          <span>進度 {{ currentIndex + 1 }} / {{ activeQuestions.length }}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-100">
+          <button v-for="(q, idx) in activeQuestions" :key="q.id" @click="currentIndex = idx"
+            class="w-7 h-7 rounded-lg text-xs font-bold font-mono transition flex items-center justify-center relative"
+            :class="[
+              currentIndex === idx ? 'ring-2 ring-indigo-600 z-10' : '',
+              userAnswers[idx] !== null ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200'
+            ]">
+            {{ idx + 1 }}
+            <span v-if="isFlagged(q.id)" class="absolute -top-1 -right-1 text-[8px]">🚩</span>
+          </button>
+        </div>
       </div>
 
       <!-- Question Text -->
@@ -150,67 +210,46 @@
         </h2>
       </div>
 
-      <!-- Options -->
+      <!-- Options (作答後不立刻顯示正解) -->
       <div class="space-y-3 mb-8">
         <button v-for="(opt, idx) in currentQuestion.options" :key="idx"
           @click="selectOption(idx + 1)"
-          :disabled="isAnswered"
-          :class="getOptionClass(idx + 1)"
+          :class="userAnswers[currentIndex] === idx + 1 ? 'border-indigo-600 bg-indigo-50 text-indigo-900 font-bold' : 'border-slate-200 bg-white hover:border-indigo-300 text-slate-700'"
           class="w-full text-left p-4 rounded-xl border-2 font-medium transition duration-150 flex items-center justify-between group min-h-[52px]">
-          <span class="text-base sm:text-lg flex items-center gap-2">
-            <span>{{ opt }}</span>
-            <span v-if="isAnswered" @click.stop="speakText(opt)" class="text-xs text-slate-400 hover:text-indigo-600 p-1">🔊</span>
-          </span>
-          <span class="text-xs text-slate-400 opacity-60 group-hover:opacity-100 font-mono">[{{ ['A','B','C','D'][idx] }}]</span>
+          <span class="text-base sm:text-lg">{{ opt }}</span>
+          <span class="text-xs text-slate-400 group-hover:opacity-100 font-mono">[{{ ['A','B','C','D'][idx] }}]</span>
         </button>
       </div>
 
-      <!-- Explanation Box -->
-      <transition name="fade">
-        <div v-if="isAnswered" class="p-5 rounded-xl mb-8 border" :class="userAnswers[currentIndex] === currentQuestion.answer ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'">
-          <div class="flex items-center gap-2 font-bold text-base mb-2">
-            <span v-if="userAnswers[currentIndex] === currentQuestion.answer" class="text-emerald-600">✓ 正確！</span>
-            <span v-else class="text-rose-600">✗ 解答錯誤（正確答案為：{{ currentQuestion.options[currentQuestion.answer - 1] }}）</span>
-          </div>
-          <p class="text-sm leading-relaxed opacity-90">{{ currentQuestion.explanation }}</p>
-        </div>
-      </transition>
-
-      <!-- Navigation / Next Button -->
+      <!-- Bottom Navigation Bar -->
       <div class="flex justify-between items-center pt-4 border-t border-slate-100">
         <button @click="prevQuestion" :disabled="currentIndex === 0" class="px-4 py-2 text-sm font-semibold text-slate-500 disabled:opacity-30 hover:text-slate-800 transition">
           ← 上一題
         </button>
         
-        <button v-if="isAnswered && currentIndex < activeQuestions.length - 1" @click="nextQuestion" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+        <button v-if="currentIndex < activeQuestions.length - 1" @click="nextQuestion" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
           <span>下一題</span>
           <span class="text-xs bg-indigo-500 px-2 py-0.5 rounded font-mono">Enter ↵</span>
         </button>
 
-        <button v-if="isAnswered && currentIndex === activeQuestions.length - 1" @click="finishQuiz" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+        <button v-if="currentIndex === activeQuestions.length - 1" @click="finishQuiz" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
           <span>交卷結算</span>
           <span class="text-xs bg-emerald-500 px-2 py-0.5 rounded font-mono">Enter ↵</span>
         </button>
       </div>
     </main>
 
-    <!-- 3. RESULT SCREEN -->
-    <main v-else-if="screen === 'result'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-2xl mx-auto w-full text-center">
+    <!-- 3. RESULT / EXAM REVIEW SCREEN (改善項目：交卷後看解答與繁中翻譯解析) -->
+    <main v-else-if="screen === 'result'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-3xl mx-auto w-full space-y-8">
       
-      <!-- Praise Banner if 100% Correct -->
-      <div v-if="incorrectIndices.length === 0" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-6 mb-8 text-emerald-900 shadow-sm animate-bounce">
-        <div class="text-4xl mb-2">🎉</div>
-        <h3 class="text-2xl font-black mb-1">Good job! 堅持到底，值得肯定。</h3>
-        <p class="text-sm text-emerald-700">本次測驗題目完全正確！你的 N2 詞彙實力相當扎實！</p>
-      </div>
-
-      <div v-else class="mb-8">
+      <!-- Banner -->
+      <div class="text-center">
         <div class="text-4xl mb-2">📊</div>
-        <h2 class="text-2xl font-bold text-slate-800">測驗結果結算</h2>
+        <h2 class="text-2xl font-bold text-slate-800">測驗結果結算與檢討</h2>
       </div>
 
       <!-- Score Ring / Stats -->
-      <div class="grid grid-cols-3 gap-4 mb-8 bg-slate-50 p-6 rounded-2xl border border-slate-100">
+      <div class="grid grid-cols-3 gap-4 bg-slate-50 p-6 rounded-2xl border border-slate-100 text-center">
         <div>
           <p class="text-xs text-slate-400 font-semibold mb-1">總題數</p>
           <p class="text-2xl font-black text-slate-700">{{ activeQuestions.length }}</p>
@@ -227,21 +266,97 @@
 
       <!-- Action Buttons -->
       <div class="space-y-3">
-        <button v-if="incorrectIndices.length > 0" @click="startRetryLoop" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-white font-bold py-4 rounded-xl shadow-lg shadow-amber-100 transition text-base flex items-center justify-center gap-2">
+        <button v-if="incorrectIndices.length > 0" @click="startRetryLoop" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 rounded-xl shadow-md transition text-base flex items-center justify-center gap-2">
           <span>🔁 針對本次錯題重新測驗 ({{ incorrectIndices.length }}題)</span>
         </button>
 
-        <button @click="resetToSetup" class="w-full bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold py-3.5 rounded-xl shadow-md transition text-base">
-          返回主選單 / 重新設定
+        <button @click="resetToSetup" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 rounded-xl transition text-base">
+          返回主選單 / 查看即時診斷
+        </button>
+      </div>
+
+      <!-- Detailed Question Review List -->
+      <div class="space-y-6 pt-6 border-t border-slate-200">
+        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+          <span>📝</span> 試卷詳細解析（含繁體中文全譯）
+        </h3>
+
+        <div v-for="(q, idx) in activeQuestions" :key="q.id" 
+          class="p-5 rounded-2xl border transition space-y-3"
+          :class="userAnswers[idx] === q.answer ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'">
+          
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-md" :class="userAnswers[idx] === q.answer ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
+              第 {{ idx + 1 }} 題 • {{ userAnswers[idx] === q.answer ? '✓ 答對' : '✗ 答錯' }}
+            </span>
+            <button @click="speakQuestion(q, true)" class="text-sm p-1 text-indigo-600 hover:bg-white rounded" title="朗讀完整句子">🔊 聽朗讀</button>
+          </div>
+
+          <p class="font-bold text-slate-800 text-base leading-relaxed">{{ q.question }}</p>
+
+          <!-- 繁體中文全譯與解析 -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200/80 space-y-2 text-xs leading-relaxed">
+            <p class="text-slate-600"><strong class="text-slate-800">繁中全譯：</strong>{{ getQuestionTranslation(q) }}</p>
+            <p class="text-emerald-700 font-bold">正確答案：{{ q.options[q.answer - 1] }}</p>
+            <p v-if="userAnswers[idx] !== q.answer" class="text-rose-600 font-semibold">您的劃卡：{{ userAnswers[idx] !== null ? q.options[userAnswers[idx] - 1] : '未作答' }}</p>
+            <p class="text-slate-500 pt-1 border-t border-slate-100"><strong class="text-slate-700">解析說明：</strong>{{ q.explanation }}</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 4. FLASHCARD SCREEN (情境式單字卡) -->
+    <main v-else-if="screen === 'flashcard'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-xl mx-auto w-full text-center space-y-6">
+      <div class="flex justify-between items-center border-b pb-4">
+        <span class="text-xs font-bold bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-md">🎴 情境單字卡</span>
+        <button @click="resetToSetup" class="text-xs text-indigo-600 font-bold hover:underline">返回選單</button>
+      </div>
+
+      <!-- Flashcard Content Container -->
+      <div @click="isCardFlipped = !isCardFlipped" class="bg-slate-50 p-8 rounded-2xl border-2 border-dashed border-indigo-200 cursor-pointer min-h-[260px] flex flex-col justify-center items-center relative transition hover:border-indigo-400">
+        
+        <!-- Card Front -->
+        <div v-if="!isCardFlipped" class="space-y-4">
+          <div class="text-3xl font-black text-slate-900 tracking-wide">{{ activeFlashcard.word }}</div>
+          <div class="text-sm text-slate-500 font-mono">（點擊卡片翻面看解析）</div>
+          
+          <!-- 情境挖空例句 -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 leading-relaxed max-w-sm">
+            {{ getFlashcardMaskedContext(activeFlashcard) }}
+          </div>
+        </div>
+
+        <!-- Card Back -->
+        <div v-else class="space-y-4">
+          <div class="flex items-center gap-2 justify-center">
+            <span class="text-2xl font-black text-indigo-600">{{ activeFlashcard.word }}</span>
+            <button @click.stop="speakText(activeFlashcard.word)" class="text-sm p-1">🔊</button>
+          </div>
+          <p class="text-sm font-bold text-slate-700">【{{ activeFlashcard.meaning }}】</p>
+          
+          <div class="bg-white p-4 rounded-xl border border-indigo-100 text-xs text-slate-600 space-y-2 text-left">
+            <p><strong>關聯例句：</strong>{{ getFlashcardFullContext(activeFlashcard) }}</p>
+            <p class="text-slate-400 border-t border-slate-100 pt-1"><strong>例句翻譯：</strong>{{ getFlashcardTranslation(activeFlashcard) }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Flashcard Action Buttons -->
+      <div class="grid grid-cols-2 gap-4">
+        <button @click="recordFlashcardResult(false)" class="py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl transition text-sm">
+          🔴 還不熟 (算答錯)
+        </button>
+        <button @click="recordFlashcardResult(true)" class="py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold rounded-xl transition text-sm">
+          🟢 記住了 (算答對)
         </button>
       </div>
     </main>
 
-    <!-- 4. SEARCH SCREEN (New) -->
+    <!-- 5. SEARCH SCREEN -->
     <main v-else-if="screen === 'search'" class="bg-white rounded-2xl shadow-xl p-6 sm:p-10 border border-slate-100 max-w-3xl mx-auto w-full">
       <div class="flex items-center justify-between mb-6 pb-4 border-b">
         <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
-          <span>🔍</span> 總題库搜尋與檢索
+          <span>🔍</span> 總題庫搜尋與檢索
         </h2>
         <button @click="resetToSetup" class="text-sm text-indigo-600 font-bold hover:underline">返回主選單</button>
       </div>
@@ -277,6 +392,30 @@
   </div>
 
   <script>
+    // 100 個 N2 核心詞彙與中文釋義映射
+    const CORE_VOCAB_100 = [
+      { word: "続出", meaning: "連續發生" }, { word: "飛び散って", meaning: "四處飛散" }, { word: "地元", meaning: "在地、家鄉" }, { word: "敏感", meaning: "敏感" }, { word: "テクニック", meaning: "技術、技巧" },
+      { word: "うつむいて", meaning: "低頭" }, { word: "利口", meaning: "聰明、伶俐" }, { word: "用心", meaning: "小心、謹慎" }, { word: "くどくて", meaning: "囉嗦、嘮叨" }, { word: "保存", meaning: "保存、儲存" },
+      { word: "鈍い", meaning: "遲鈍、笨拙" }, { word: "日課", meaning: "日常功課、例行公事" }, { word: "多彩", meaning: "豐富多彩、多元" }, { word: "乗り継ぐ", meaning: "轉乘、換乘交通工具" }, { word: "憎んで", meaning: "憎恨、討厭" },
+      { word: "偶然", meaning: "偶然、巧合" }, { word: "刺激", meaning: "刺激" }, { word: "恥", meaning: "羞恥、恥辱" }, { word: "圧倒的", meaning: "壓倒性" }, { word: "趣味", meaning: "興趣、嗜好" },
+      { word: "濃い", meaning: "濃、濃郁" }, { word: "混じった", meaning: "混合、夾雜" }, { word: "損", meaning: "損失、虧損" }, { word: "演技", meaning: "演技、表演" }, { word: "大", meaning: "大" },
+      { word: "流", meaning: "風格、流派" }, { word: "際", meaning: "之際、時候" }, { word: "プレッシャー", meaning: "壓力" }, { word: "不安定", meaning: "不穩定" }, { word: "あいまいな", meaning: "模糊、不明確" },
+      { word: "衰えた", meaning: "衰退、減弱" }, { word: "油断", meaning: "疏忽、大意" }, { word: "分担", meaning: "分擔、分工" }, { word: "ふさわしい", meaning: "適合、合適" }, { word: "物騒になってきた", meaning: "變得危險" },
+      { word: "落ち込んだ", meaning: "沮喪、低落" }, { word: "精いっぱい", meaning: "竭盡全力" }, { word: "同情した", meaning: "同情、共鳴" }, { word: "定める", meaning: "規定、制定" }, { word: "廃止", meaning: "廢除、取消" },
+      { word: "初歩", meaning: "初步、基礎" }, { word: "だらしない", meaning: "邋遢、散漫" }, { word: "即座に", meaning: "立即、馬上" }, { word: "尽きる", meaning: "用盡、耗盡" }, { word: "等しく", meaning: "平等、同樣" },
+      { word: "軽傷", meaning: "輕傷" }, { word: "負担", meaning: "負擔" }, { word: "映った", meaning: "倒映、映照" }, { word: "下旬", meaning: "下旬" }, { word: "違反", meaning: "違反、違規" },
+      { word: "勇ましい", meaning: "勇敢、英勇" }, { word: "陽気", meaning: "開朗、活潑" }, { word: "見逃す", meaning: "錯過、放過" }, { word: "拡張", meaning: "擴張、擴大" }, { word: "引き返す", meaning: "折返、返回" },
+      { word: "一層", meaning: "更加、更進一步" }, { word: "かかりつけ", meaning: "常去、熟識的" }, { word: "特殊", meaning: "特殊" }, { word: "素材", meaning: "原材料、素材" }, { word: "しみる", meaning: "滲透、刺痛" },
+      { word: "充満", meaning: "充滿" }, { word: "めくる", meaning: "翻閱" }, { word: "倒す", meaning: "推倒、打敗" }, { word: "損害", meaning: "損害、損失" }, { word: "険しい", meaning: "險峻、陡峭" },
+      { word: "ひかくてき", meaning: "相對而言" }, { word: "下降", meaning: "下降" }, { word: "鮮やか", meaning: "鮮明、鮮豔" }, { word: "帰省", meaning: "返鄉、回老家" }, { word: "縮めて", meaning: "縮短" },
+      { word: "実践", meaning: "實踐" }, { word: "異色", meaning: "獨特" }, { word: "再提出", meaning: "重新提交" }, { word: "都会育ち", meaning: "在都市長大" }, { word: "一仕事", meaning: "一項重大工作" },
+      { word: "評価", meaning: "評價" }, { word: "尊重", meaning: "尊重" }, { word: "ターゲット", meaning: "目標、對象" }, { word: "独特", meaning: "獨特" }, { word: "あらそって", meaning: "競爭、爭奪" },
+      { word: "気配", meaning: "氣息、跡象" }, { word: "いいかげん", meaning: "馬虎、不負責任" }, { word: "ガイド", meaning: "導遊、指南" }, { word: "真剣", meaning: "認真、嚴肅" }, { word: "まれ", meaning: "罕見、稀少" },
+      { word: "終日", meaning: "整天" }, { word: "いじって", meaning: "擺弄、觸碰" }, { word: "初期", meaning: "初期" }, { word: "打ち明ける", meaning: "坦白、傾訴" }, { word: "欠陥", meaning: "缺陷、瑕疵" },
+      { word: "引退", meaning: "隱退、退休" }, { word: "ぎっしり", meaning: "擠滿、塞滿" }, { word: "拡充", meaning: "擴充、加強" }, { word: "著しい", meaning: "顯著" }, { word: "声援", meaning: "聲援、加油" },
+      { word: "傾いて", meaning: "傾斜" }, { word: "破片", meaning: "碎片" }, { word: "豊か", meaning: "豐富、富裕" }, { word: "返品", meaning: "退貨" }, { word: "乱暴", meaning: "粗暴" }
+    ];
+
     const ALL_QUESTIONS = [
   {
     "id": 1,
@@ -2195,7 +2334,7 @@
     "question": "涙で目元が(__)痛む。",
     "options": [
       "1. しみて",
-      "2. 潤って",
+      "2. 潤して",
       "3. 乾いて",
       "4. 腫れて"
     ],
@@ -3042,7 +3181,7 @@
       "1. 資料にざっと目を通しておいてください。",
       "2. ざっと雨が強く降り始めた。",
       "3. 部屋をざっと掃除して綺麗さっぱりした。",
-      "4. ざっと走って電車に間に合った。"
+      "4. ざっと走して電車に間に合った。"
     ],
     "answer": 1,
     "explanation": "「ざっと」意為粗略地、瀏覽大概。"
@@ -3066,7 +3205,7 @@
     "question": "じっくり",
     "options": [
       "1. 将来の進路についてじっくり考える。",
-      "2. じっくり走って1位になった。",
+      "2. じっくり走して1位になった。",
       "3. じっくり驚いて声をあげた。",
       "4. 電車がじっくり到着した。"
     ],
@@ -3301,7 +3440,7 @@
     "options": [
       "1. 会議を円滑に進めるための進行役。",
       "2. 円滑な表面の球体。",
-      "3. 円滑に走って転んだ。",
+      "3. 円滑に走して転んだ。",
       "4. 円滑な味のスープ。"
     ],
     "answer": 1,
@@ -3417,11 +3556,94 @@
 
         const searchQuery = ref('');
 
-        // LocalStorage Persistent State
+        // LocalStorage Persistent State (最新狀態)
         const savedWrongIds = ref([]);
         const savedStarIds = ref([]);
+        const flaggedIds = ref([]);
+        const latestAnswersState = ref({}); // { qId: true/false }
 
-        // TTS Web Speech Function (Anti-spoiler design)
+        // Flashcard State
+        const activeFlashcard = ref(null);
+        const isCardFlipped = ref(false);
+
+        function loadFromLocalStorage() {
+          try {
+            const wrong = localStorage.getItem('jlpt_n2_wrong_ids');
+            const star = localStorage.getItem('jlpt_n2_star_ids');
+            const state = localStorage.getItem('jlpt_n2_answers_state');
+            if (wrong) savedWrongIds.value = JSON.parse(wrong);
+            if (star) savedStarIds.value = JSON.parse(star);
+            if (state) latestAnswersState.value = JSON.parse(state);
+          } catch(e) {
+            console.error('Failed to load storage', e);
+          }
+        }
+
+        function saveToLocalStorage() {
+          try {
+            localStorage.setItem('jlpt_n2_wrong_ids', JSON.stringify(savedWrongIds.value));
+            localStorage.setItem('jlpt_n2_star_ids', JSON.stringify(savedStarIds.value));
+            localStorage.setItem('jlpt_n2_answers_state', JSON.stringify(latestAnswersState.value));
+          } catch(e) {
+            console.error('Failed to save storage', e);
+          }
+        }
+
+        // 全站與分類進度計算
+        const overallStats = computed(() => {
+          let correct = 0;
+          ALL_QUESTIONS.forEach(q => {
+            if (latestAnswersState.value[q.id] === true) correct++;
+          });
+          const percentage = Math.round((correct / ALL_QUESTIONS.length) * 100);
+          return { correct, total: ALL_QUESTIONS.length, percentage };
+        });
+
+        const sortedCategoryStats = computed(() => {
+          const list = categories.filter(c => c !== '全部').map(cat => {
+            const catQuestions = ALL_QUESTIONS.filter(q => q.category === cat);
+            let correct = 0;
+            catQuestions.forEach(q => {
+              if (latestAnswersState.value[q.id] === true) correct++;
+            });
+            const percentage = Math.round((correct / catQuestions.length) * 100);
+            return { name: cat, correct, total: catQuestions.length, percentage };
+          });
+
+          // 強制按勝率由低到高 (由差到佳) 排序
+          return list.sort((a, b) => a.percentage - b.percentage);
+        });
+
+        const sortedVocabList = computed(() => {
+          const list = CORE_VOCAB_100.map(v => {
+            const relatedQs = ALL_QUESTIONS.filter(q => 
+              q.question.includes(v.word) || q.explanation.includes(v.word)
+            );
+            if (!relatedQs.length) return { ...v, percentage: 0 };
+            
+            let correct = 0;
+            relatedQs.forEach(q => {
+              if (latestAnswersState.value[q.id] === true) correct++;
+            });
+            const percentage = Math.round((correct / relatedQs.length) * 100);
+            return { ...v, percentage };
+          });
+
+          // 強制按熟練度由低到高排序
+          return list.sort((a, b) => a.percentage - b.percentage);
+        });
+
+        function getLightStyle(percentage) {
+          if (percentage < 60) {
+            return { bg: 'bg-rose-50 border-rose-200', text: 'text-rose-700', dot: 'bg-rose-500' };
+          }
+          if (percentage <= 85) {
+            return { bg: 'bg-amber-50 border-amber-200', text: 'text-amber-700', dot: 'bg-amber-500' };
+          }
+          return { bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', dot: 'bg-emerald-500' };
+        }
+
+        // TTS 功能
         function speakText(text) {
           if (!('speechSynthesis' in window)) return;
           window.speechSynthesis.cancel();
@@ -3438,10 +3660,8 @@
 
           let textToSpeak = q.question;
           if (!isAnswered) {
-            // Mask answer before answering (Anti-spoiler)
             textToSpeak = textToSpeak.replace(/【.*?】/g, 'なになに').replace(/\(__\)/g, 'なになに');
           } else {
-            // Fill correct answer after answering
             const correctRaw = q.options[q.answer - 1] || '';
             const correctText = correctRaw.replace(/^\d+[\.\s、]+/, '').trim();
             textToSpeak = textToSpeak.replace(/【.*?】/g, correctText).replace(/\(__\)/g, correctText);
@@ -3453,48 +3673,79 @@
           window.speechSynthesis.speak(uttr);
         }
 
-        const filteredQuestions = computed(() => {
-          if (!searchQuery.value.trim()) return ALL_QUESTIONS;
-          const q = searchQuery.value.toLowerCase();
-          return ALL_QUESTIONS.filter(item => 
-            item.question.toLowerCase().includes(q) || 
-            item.explanation.toLowerCase().includes(q) ||
-            item.options.some(opt => opt.toLowerCase().includes(q))
-          );
-        });
-
-        function loadFromLocalStorage() {
-          try {
-            const wrong = localStorage.getItem('jlpt_n2_wrong_ids');
-            const star = localStorage.getItem('jlpt_n2_star_ids');
-            if (wrong) savedWrongIds.value = JSON.parse(wrong);
-            if (star) savedStarIds.value = JSON.parse(star);
-          } catch(e) {
-            console.error('Failed to load storage', e);
+        function getQuestionTranslation(q) {
+          // 自解析或例句自動提取繁中翻譯
+          const exp = q.explanation || '';
+          if (exp.includes('意為')) {
+            const parts = exp.split('意為');
+            return `「此處考察字義」：${parts[1]}`;
           }
+          return `主要語意點：${exp}`;
         }
 
-        function saveToLocalStorage() {
-          try {
-            localStorage.setItem('jlpt_n2_wrong_ids', JSON.stringify(savedWrongIds.value));
-            localStorage.setItem('jlpt_n2_star_ids', JSON.stringify(savedStarIds.value));
-          } catch(e) {
-            console.error('Failed to save storage', e);
+        // Flashcard 邏輯
+        function openFlashcard(vocab) {
+          activeFlashcard.value = vocab;
+          isCardFlipped.value = false;
+          screen.value = 'flashcard';
+        }
+
+        function getRelatedQuestionForVocab(v) {
+          return ALL_QUESTIONS.find(q => q.question.includes(v.word) || q.explanation.includes(v.word)) || ALL_QUESTIONS[0];
+        }
+
+        function getFlashcardMaskedContext(v) {
+          const q = getRelatedQuestionForVocab(v);
+          return q.question.replace(/【.*?】/g, '【 __ 】').replace(/\(__\)/g, '(__)');
+        }
+
+        function getFlashcardFullContext(v) {
+          const q = getRelatedQuestionForVocab(v);
+          return q.question;
+        }
+
+        function getFlashcardTranslation(v) {
+          const q = getRelatedQuestionForVocab(v);
+          return q.explanation;
+        }
+
+        function recordFlashcardResult(isCorrect) {
+          const q = getRelatedQuestionForVocab(activeFlashcard.value);
+          latestAnswersState.value[q.id] = isCorrect;
+
+          if (!isCorrect) {
+            if (!savedWrongIds.value.includes(q.id)) savedWrongIds.value.push(q.id);
+          } else {
+            const idx = savedWrongIds.value.indexOf(q.id);
+            if (idx > -1) savedWrongIds.value.splice(idx, 1);
           }
+          saveToLocalStorage();
+
+          // 跳下一個弱項單字
+          const currentIndex = sortedVocabList.value.findIndex(item => item.word === activeFlashcard.value.word);
+          const nextVocab = sortedVocabList.value[(currentIndex + 1) % sortedVocabList.value.length];
+          openFlashcard(nextVocab);
         }
 
         function toggleStar(id) {
           const idx = savedStarIds.value.indexOf(id);
-          if (idx > -1) {
-            savedStarIds.value.splice(idx, 1);
-          } else {
-            savedStarIds.value.push(id);
-          }
+          if (idx > -1) savedStarIds.value.splice(idx, 1);
+          else savedStarIds.value.push(id);
           saveToLocalStorage();
         }
 
         function isStarred(id) {
           return savedStarIds.value.includes(id);
+        }
+
+        function toggleFlag(id) {
+          const idx = flaggedIds.value.indexOf(id);
+          if (idx > -1) flaggedIds.value.splice(idx, 1);
+          else flaggedIds.value.push(id);
+        }
+
+        function isFlagged(id) {
+          return flaggedIds.value.includes(id);
         }
 
         function clearWrongQuestions() {
@@ -3508,13 +3759,9 @@
           const maxCount = getCategoryCount(selectedCategory.value);
           const steps = [10, 20, 30, 50, 100];
           const options = [];
-
           steps.forEach(step => {
-            if (step < maxCount) {
-              options.push({ label: `${step} 題`, value: step });
-            }
+            if (step < maxCount) options.push({ label: `${step} 題`, value: step });
           });
-
           options.push({ label: `全部 (${maxCount} 題)`, value: maxCount });
           return options;
         });
@@ -3527,9 +3774,7 @@
         function selectCategory(cat) {
           selectedCategory.value = cat;
           const maxCount = getCategoryCount(cat);
-          if (selectedAmount.value > maxCount) {
-            selectedAmount.value = maxCount;
-          }
+          if (selectedAmount.value > maxCount) selectedAmount.value = maxCount;
         }
 
         function shuffle(array) {
@@ -3551,11 +3796,7 @@
           const newAnswer = shuffledOpts.indexOf(correctText) + 1;
           const formattedOpts = shuffledOpts.map((opt, i) => `${i + 1}. ${opt}`);
           
-          return {
-            ...q,
-            options: formattedOpts,
-            answer: newAnswer
-          };
+          return { ...q, options: formattedOpts, answer: newAnswer };
         }
 
         function prepareQuizQuestions(questions) {
@@ -3564,6 +3805,7 @@
 
         function startQuiz(retry = false) {
           isRetryMode.value = retry;
+          flaggedIds.value = [];
           if (!retry) {
             specialQuizTitle.value = '';
             let filtered = ALL_QUESTIONS;
@@ -3600,42 +3842,9 @@
         }
 
         const currentQuestion = computed(() => activeQuestions.value[currentIndex.value] || {});
-        const isAnswered = computed(() => userAnswers.value[currentIndex.value] !== null);
 
         function selectOption(optionIndex) {
-          if (isAnswered.value) return;
           userAnswers.value[currentIndex.value] = optionIndex;
-
-          const q = currentQuestion.value;
-          const isCorrect = optionIndex === q.answer;
-
-          if (!isCorrect) {
-            if (!savedWrongIds.value.includes(q.id)) {
-              savedWrongIds.value.push(q.id);
-            }
-          } else {
-            const wIdx = savedWrongIds.value.indexOf(q.id);
-            if (wIdx > -1) {
-              savedWrongIds.value.splice(wIdx, 1);
-            }
-          }
-          saveToLocalStorage();
-        }
-
-        function getOptionClass(optionIndex) {
-          if (!isAnswered.value) {
-            return 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-slate-50 text-slate-700';
-          }
-          const correct = currentQuestion.value.answer;
-          const chosen = userAnswers.value[currentIndex.value];
-
-          if (optionIndex === correct) {
-            return 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
-          }
-          if (optionIndex === chosen && chosen !== correct) {
-            return 'border-rose-500 bg-rose-50 text-rose-900 font-bold';
-          }
-          return 'border-slate-100 bg-slate-50 text-slate-400 opacity-60';
         }
 
         function nextQuestion() {
@@ -3651,6 +3860,21 @@
         }
 
         function finishQuiz() {
+          // 交卷時更新整體與錯題 LocalStorage
+          activeQuestions.value.forEach((q, idx) => {
+            const userAns = userAnswers.value[idx];
+            const isCorrect = userAns === q.answer;
+            latestAnswersState.value[q.id] = isCorrect;
+
+            if (!isCorrect) {
+              if (!savedWrongIds.value.includes(q.id)) savedWrongIds.value.push(q.id);
+            } else {
+              const wIdx = savedWrongIds.value.indexOf(q.id);
+              if (wIdx > -1) savedWrongIds.value.splice(wIdx, 1);
+            }
+          });
+
+          saveToLocalStorage();
           screen.value = 'result';
         }
 
@@ -3680,18 +3904,27 @@
           screen.value = 'setup';
         }
 
+        const filteredQuestions = computed(() => {
+          if (!searchQuery.value.trim()) return ALL_QUESTIONS;
+          const q = searchQuery.value.toLowerCase();
+          return ALL_QUESTIONS.filter(item => 
+            item.question.toLowerCase().includes(q) || 
+            item.explanation.toLowerCase().includes(q) ||
+            item.options.some(opt => opt.toLowerCase().includes(q))
+          );
+        });
+
         function handleKeyDown(e) {
           if (screen.value !== 'quiz') return;
-
           const key = e.key.toUpperCase();
           const keyMap = { '1': 1, 'A': 1, '2': 2, 'B': 2, '3': 3, 'C': 3, '4': 4, 'D': 4 };
 
-          if (keyMap[key] && !isAnswered.value) {
+          if (keyMap[key]) {
             selectOption(keyMap[key]);
             return;
           }
 
-          if (e.key === 'Enter' && isAnswered.value) {
+          if (e.key === 'Enter') {
             if (currentIndex.value < activeQuestions.value.length - 1) {
               nextQuestion();
             } else {
@@ -3722,9 +3955,7 @@
           currentIndex,
           currentQuestion,
           userAnswers,
-          isAnswered,
           selectOption,
-          getOptionClass,
           nextQuestion,
           prevQuestion,
           finishQuiz,
@@ -3736,14 +3967,29 @@
           specialQuizTitle,
           savedWrongIds,
           savedStarIds,
+          flaggedIds,
           toggleStar,
           isStarred,
+          toggleFlag,
+          isFlagged,
           startSpecialMode,
           clearWrongQuestions,
           speakText,
           speakQuestion,
           searchQuery,
-          filteredQuestions
+          filteredQuestions,
+          overallStats,
+          sortedCategoryStats,
+          sortedVocabList,
+          getLightStyle,
+          getQuestionTranslation,
+          activeFlashcard,
+          isCardFlipped,
+          openFlashcard,
+          getFlashcardMaskedContext,
+          getFlashcardFullContext,
+          getFlashcardTranslation,
+          recordFlashcardResult
         };
       }
     }).mount('#app');
