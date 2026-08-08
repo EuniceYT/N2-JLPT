@@ -10,6 +10,9 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
+    /* 防閃爍機制，確保 Vue 載入前不顯示未編譯的 {{ }} */
+    [v-cloak] { display: none !important; }
+    
     body {
       font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: #f8fafc;
@@ -29,7 +32,8 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
 
-  <div id="app" class="max-w-4xl mx-auto px-4 py-6 w-full flex-grow flex flex-col">
+  <!-- 加入 v-cloak 避免畫面閃爍 -->
+  <div id="app" v-cloak class="max-w-4xl mx-auto px-4 py-6 w-full flex-grow flex flex-col">
     
     <!-- Header -->
     <header class="mb-6 text-center border-b pb-4 border-slate-200 relative">
@@ -505,11 +509,11 @@
     </footer>
   </div>
 
+  <script>
     const SUPABASE_URL = 'https://hjeglkskmdacpeuwdnor.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_8WX2GriY8J3-gmfndG8FGA_--yG9yUr';
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // 雙管理者 Email 名單
     const ADMIN_EMAILS = ['leaf.hao@gmail.com', 'jhjhs21637@gmail.com'];
 
     const CORE_VOCAB_100 = [
@@ -546,7 +550,7 @@
         const selectedCategory = ref('全部');
         const selectedAmount = ref(20);
 
-        const allQuestions = ref([]); // 動態從 Supabase 載入題目
+        const allQuestions = ref([]); 
         const activeQuestions = ref([]);
         const currentIndex = ref(0);
         const userAnswers = ref([]);
@@ -564,7 +568,6 @@
         const isCardFlipped = ref(false);
         const animatedScore = ref(0);
 
-        // Auth 與管理者身分
         const currentUser = ref(null);
         const authEmail = ref('');
         const authPassword = ref('');
@@ -575,7 +578,6 @@
           return currentUser.value && ADMIN_EMAILS.includes(currentUser.value.email);
         });
 
-        // 從 Supabase 載入所有題目
         async function fetchQuestionsFromCloud() {
           const { data, error } = await supabaseClient.from('questions').select('*').order('id', { ascending: true });
           if (error) {
@@ -585,7 +587,6 @@
           }
         }
 
-        // 載入使用者進度 (優先讀取雲端，若無登入則讀取 localStorage)
         async function loadUserProgress() {
           if (currentUser.value) {
             const { data, error } = await supabaseClient
@@ -602,7 +603,6 @@
             }
           }
 
-          // 未登入備用
           try {
             const wrong = localStorage.getItem('jlpt_n2_wrong_ids');
             const star = localStorage.getItem('jlpt_n2_star_ids');
@@ -613,7 +613,6 @@
           } catch(e) {}
         }
 
-        // 儲存進度 (自動寫入 Supabase / localStorage)
         async function saveUserProgress() {
           if (currentUser.value) {
             await supabaseClient.from('user_progress').upsert({
@@ -629,7 +628,6 @@
           localStorage.setItem('jlpt_n2_answers_state', JSON.stringify(latestAnswersState.value));
         }
 
-        // 處理登入與註冊
         async function handleAuth() {
           if (authMode.value === 'login') {
             const { data, error } = await supabaseClient.auth.signInWithPassword({
@@ -661,7 +659,6 @@
           alert('已登出');
         }
 
-        // 管理者後台：開啟題目編輯模態框
         function openQuestionModal(q) {
           if (q) {
             editingQuestion.value = { ...q, options: [...q.options], _isEdit: true };
@@ -680,7 +677,6 @@
           }
         }
 
-        // 管理者後台：儲存題目至 Supabase
         async function saveQuestion() {
           const q = editingQuestion.value;
           if (!q.question || q.options.some(o => !o.trim())) {
@@ -708,7 +704,6 @@
           }
         }
 
-        // 管理者後台：刪除題目
         async function deleteQuestion(id) {
           if (confirm(`確定要刪除 ID: ${id} 的題目嗎？`)) {
             const { error } = await supabaseClient.from('questions').delete().eq('id', id);
@@ -1079,7 +1074,6 @@
         }
 
         onMounted(async () => {
-          // 檢查登入狀態
           const { data } = await supabaseClient.auth.getSession();
           if (data.session) {
             currentUser.value = data.session.user;
